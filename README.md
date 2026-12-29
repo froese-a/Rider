@@ -17,6 +17,7 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
+| `src/drehteile.js` | 50 Abschnitte aus Drehteilen und Bögen als reine Daten, gebaut von `buildRide` in `src/sim.js` |
 | `src/levels.js` | Die 100 Level: Abschnitte, Auslosung, Schwierigkeit |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
@@ -28,7 +29,7 @@ Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist ei
 `src/levels.js`, zum Beispiel `'HGL'` für Hügel, Lücke, Looping. Jeder Abschnitt passt hinter jeden.
 Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwierigkeit des Levels.
 Nach einem Sturz bleibt die Strecke gleich. Gleiche Bausteine kommen möglichst nicht kurz hintereinander.
-Sägen, Schaukeln, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
+Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
 In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Striche an der
 Bahn zeigen es an: weiße Pfeile nach vorn heißen Gas, rote zurück heißen loslassen, grün passt.
@@ -61,7 +62,7 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 ## Farben
 
-Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Grüne Pfeile beschleunigen.
+Grün leuchtet alles, was sich unter dem Motorrad dreht. Es steht still, bis das Motorrad darauf ist. Grüne Pfeile beschleunigen.
 Rot sind Sägen und Stacheln: Berühren heißt Sturz.
 
 ## Punkte und Diamanten

@@ -569,11 +569,117 @@
   }
   // Alles, was sich dreht, leuchtet grün, damit man es sofort erkennt.
   const TURN = '#12f04c';
-  const turns = (st) => !!st.mv && ['flap', 'see', 'gear', 'swing', 'tip'].includes(st.mv.type);
+  const turns = (st) => !!st.mv && ['see', 'gear', 'turn'].includes(st.mv.type);
+  // Verzierungen der Drehteile und Bögen, alle auf der Außenseite, wo niemand fährt.
+  // each(Abstand, f) ruft f mit einer Funktion at(längs, nach außen) entlang der Bahn auf.
+  const LOOKS = {
+    zahn({ each, line }) { // Zahnkranz
+      each(1.5, (at) => line([at(-0.45, 0.35), at(-0.28, 1.05), at(0.28, 1.05), at(0.45, 0.35)]));
+    },
+    speichen({ each, line, hub, off }) { // Speichen zur Nabe
+      if (hub) each(4.2, (at) => line([at(0, 0.3), [hub[0] + (at(0, 0)[0] - hub[0]) * 0.14, hub[1] + (at(0, 0)[1] - hub[1]) * 0.14]]), 0.4);
+      else each(1.4, (at) => line([at(0, 0.3), at(0, 1)]));
+      off(1);
+    },
+    doppel({ off, each, line }) { // zweite Schiene mit Stegen
+      off(1.1);
+      each(3, (at) => line([at(0, 0.3), at(0, 1.1)]));
+    },
+    perlen({ each, dot }) { // Lichterkette
+      each(1.5, (at) => dot(at(0, 0.85), 0.2));
+    },
+    flossen({ each, line }) { // schräge Lamellen
+      each(1.7, (at) => line([at(0.4, 0.35), at(-0.7, 1.5), at(-0.35, 0.35)]));
+    },
+    gewicht({ each, line, dot, hub, mid }) { // Gegengewicht am Arm
+      each(5, (at) => line([at(-0.7, 0.4), at(0, 1), at(0.7, 0.4)]));
+      const at = mid();
+      line([at(0, 0.3), at(0, 3)]);
+      dot(at(0, 3.3), 0.75);
+      if (hub) dot(hub, 0.3);
+    },
+    kranz({ hub, ring, off }) { // Kreisbahn um die Nabe
+      off(0.85);
+      if (hub) ring(hub);
+    },
+    leiter({ off, each, line }) { // Fachwerk
+      off(1.3);
+      each(2, (at) => line([at(-1, 0.3), at(0, 1.3), at(1, 0.3)]));
+    },
+    pfeile({ each, line }) { // Pfeile in Fahrtrichtung
+      each(1.8, (at) => line([at(-0.3, 0.45), at(0.3, 0.85), at(-0.3, 1.25)]));
+    },
+  };
+  function drawLook(st, p, lw, color) {
+    const n = p.length - 1;
+    const step = st.len / n;
+    const frame = (i) => {
+      const a = p[Math.max(0, i - 1)];
+      const b = p[Math.min(n, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const c = (b.x - a.x) / l;
+      const d = (b.y - a.y) / l;
+      return (u, o) => [X(p[i].x + c * u + d * o), Y(p[i].y + d * u - c * o)];
+    };
+    const line = (q) => {
+      e2.beginPath();
+      q.forEach((z, i) => (i ? e2.lineTo(...z) : e2.moveTo(...z)));
+      e2.stroke();
+    };
+    const m = st.mv;
+    const c = m && m.type === 'turn' ? sim.world(st, st.px, st.py) : null;
+    e2.save();
+    e2.strokeStyle = e2.fillStyle = alpha(color, 0.85);
+    e2.lineWidth = lw * 0.55;
+    LOOKS[st.look]({
+      line,
+      hub: c && [X(c.x), Y(c.y)],
+      each(gap, f, fade = 1) {
+        e2.globalAlpha = fade;
+        const k = Math.max(1, Math.round(st.len / gap));
+        for (let i = 0; i < k; i++) f(frame(Math.round(((i + 0.5) * gap * (st.len / (k * gap))) / step)));
+        e2.globalAlpha = 1;
+      },
+      mid: () => frame(Math.round(n / 2)),
+      dot(q, r) {
+        e2.beginPath();
+        e2.arc(q[0], q[1], r * S, 0, TAU);
+        e2.fill();
+      },
+      off(o) {
+        const q = [];
+        for (let i = 0; i <= n; i += 2) q.push(frame(i)(0, o));
+        line(q);
+      },
+      ring(q) {
+        const r = Math.hypot(p[n >> 1].x - c.x, p[n >> 1].y - c.y);
+        if (r < 2) return;
+        e2.globalAlpha = 0.3;
+        e2.setLineDash([0.7 * S, 0.7 * S]);
+        e2.beginPath();
+        e2.arc(q[0], q[1], (r + 0.85) * S, -st.ang, TAU - st.ang);
+        e2.stroke();
+        e2.setLineDash([]);
+        e2.globalAlpha = 1;
+      },
+    });
+    if (c) {
+      // Nabe: um diesen Punkt dreht sich das Teil
+      e2.beginPath();
+      e2.arc(X(c.x), Y(c.y), 0.32 * S, 0, TAU);
+      e2.fillStyle = pal.block;
+      e2.fill();
+      e2.strokeStyle = '#ffffff';
+      e2.lineWidth = lw * 0.6;
+      e2.stroke();
+    }
+    e2.restore();
+  }
   function drawArc(st, lw) {
     const p = st.pts.map((q) => sim.world(st, q.x, q.y));
     const n = p.length - 1;
     const color = turns(st) ? TURN : pal.a;
+    if (st.look) drawLook(st, p, lw, turns(st) ? TURN : pal.b);
     e2.beginPath();
     trace(e2, p, 0, n);
     e2.strokeStyle = alpha(turns(st) ? TURN : pal.b, 0.7);
@@ -722,7 +828,7 @@
           e2.lineWidth = lw;
           e2.stroke();
         }
-      } else if (m.type === 'flap' || m.type === 'see' || m.type === 'swing') {
+      } else if (m.type === 'flap' || m.type === 'see') {
         const q = sim.world(st, st.px, st.py);
         const y = m.type === 'see' ? q.y - 0.9 : q.y;
         if (m.type === 'see') {

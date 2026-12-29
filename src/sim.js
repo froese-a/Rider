@@ -23,7 +23,7 @@
   const TURBO = 29;
   const CHASE = 0.97; // Bruchwelle auf den Platten, als Anteil am Höchsttempo
   const FLAP_LEAD = 1.25; // Sekunden vor dem Motorrad, in denen eine Brücke aufklappt
-  // Sägen, Schaukeln, Aufzüge und Stufen bewegen sich mit dem Motorrad, nicht mit
+  // Sägen, Aufzüge und Stufen bewegen sich mit dem Motorrad, nicht mit
   // der Uhr: Bei der Ankunft stehen sie immer gleich, egal wie schnell man fährt.
   const PACE = 17; // so viel Strecke entspricht einer Sekunde Bewegung
   const FLIP_POINTS = [0, 2, 5, 10];
@@ -60,6 +60,9 @@
     bremsplatten: { key: '2', at: 135, hard: true },
     deckel: { key: '3', at: 85, hard: true },
   };
+  // Die 50 Abschnitte mit Drehteilen aus drehteile.js
+  const RIDES = globalThis.RiderRides;
+  RIDES.forEach((q, i) => { TYPES['dreh' + (i + 1)] = { key: q.key, at: 160 + i * 8, hard: true }; });
   const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
   const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -224,16 +227,28 @@
         const u = m.pivot === undefined ? 0.5 : m.pivot;
         c.px = p[0].x + (e.x - p[0].x) * u;
         c.py = p[0].y + (e.y - p[0].y) * u;
-        if (m.type === 'gear' || m.type === 'tip') {
-          c.px = m.cx === undefined ? p[0].x : m.cx;
-          c.py = m.cy === undefined ? p[0].y + m.r : m.cy;
+        if (m.type === 'gear') {
+          c.px = p[0].x;
+          c.py = p[0].y + m.r;
           c.posed = true;
+        }
+        if (m.type === 'turn') {
+          if (m.cx !== undefined) [c.px, c.py] = [m.cx, m.cy];
+          c.posed = true;
+          c.u = c.u0 = c.du = 0; // Fortschritt der Drehung
+          c.from = -1; // wo das Motorrad aufgesetzt hat
+          const e = Math.cos(m.turn);
+          const f = Math.sin(m.turn);
+          for (const q of p) {
+            const x = c.px + (q.x - c.px) * e - (q.y - c.py) * f;
+            c.x0 = Math.min(c.x0, x);
+            c.x1 = Math.max(c.x1, x);
+          }
         }
         if (m.type === 'flap') {
           c.off = c.posed = true;
           c.ang = m.from;
         }
-        if (m.type === 'swing') c.posed = true;
         if (m.type === 'see') {
           c.posed = true;
           c.ang = m.rest;
@@ -265,6 +280,110 @@
     const g = far * (0.5 + 0.08 * d);
     p.move(g, -drop).set({ slab: true, mv }).flat(far * (1.12 - 0.12 * d) - g).cut();
     p.move(5 + d * 4, -2 - amp).runout(10, 2).flat(16).cut();
+  }
+
+  // Teile für buildRide. T = wie weit sich die Richtung insgesamt dreht.
+  // segs: [Länge, Richtungsänderung]. turn: Anteil, den das Drehen übernimmt.
+  // hub: Drehpunkt, entweder Mittelpunkt von Stück i ('c1') oder Anteil an der Länge.
+  const SHAPES = {
+    // feste Bögen
+    bogen: (T, R) => ({ segs: [[3.5, 0], [(R || 9) * T, T]] }),
+    mulde: (T, R) => ({ segs: [[3, 0], [(R || 14) * T, T]] }),
+    steilbogen: (T, R) => ({ segs: [[4, 0], [(R || 7.5) * T, T], [1.5, 0]] }),
+    knick: (T) => ({ segs: [[5, 0], [4 * T, T / 2], [4.5, 0], [4 * T, T / 2], [2, 0]] }),
+    schwung: (T) => ({ segs: [[4, 0], [5 * T, T * 0.6], [7, 0], [4 * T, T * 0.4]] }),
+    doppelbogen: (T) => ({ segs: [[3, 0], [8, 1], [9.5, -0.7], [8 * (T - 0.3), T - 0.3]] }),
+    // Drehteile
+    schale: (T, R) => ({ turn: 0.55, hub: 'c1', segs: [[4.5, 0], [(R || 12) * (T - 0.55), T - 0.55], [3, 0]] }),
+    wanne: (T, R) => ({ turn: 0.75, hub: 'c1', segs: [[6, 0], [(R || 15) * (T - 0.75), T - 0.75], [7, 0]] }),
+    wiege: (T, R) => ({ turn: 0.55, hub: 0.5, segs: [[4, 0], [(R || 10) * (T - 0.55), T - 0.55], [3, 0]] }),
+    balken: (T) => ({ turn: T, hub: 0.55, segs: [[23, 0]] }),
+    haken: (T, R) => ({ turn: 0.5, hub: 0.2, segs: [[11, 0], [(R || 6) * (T - 0.5), T - 0.5]] }),
+    loeffel: (T, R) => ({ turn: 0.5, hub: 0.8, segs: [[3.5, 0], [(R || 6.5) * (T - 0.5), T - 0.5], [8, 0]] }),
+    winkel: (T) => ({ turn: 0.6, hub: 0.5, segs: [[8, 0], [3.5 * (T - 0.6), T - 0.6], [8, 0]] }),
+    welle: (T) => ({ turn: 0.55, hub: 0.5, segs: [[3, 0], [7, 0.65], [13, -0.45], [8 * (T - 0.75), T - 0.75]] }),
+    schnecke: (T) => ({ turn: 0.6, hub: 'c2', segs: [[3, 0], [14 * (T - 0.6) * 0.45, (T - 0.6) * 0.45], [6 * (T - 0.6) * 0.55, (T - 0.6) * 0.55], [5, 0]] }),
+    halbrad: (T, R) => ({ turn: 0.85, hub: 'c1', segs: [[5, 0], [(R || 14) * (T - 0.85), T - 0.85], [8, 0]] }),
+    sichel: (T, R) => ({ turn: 0.7, hub: 'c1', segs: [[4, 0], [(R || 9.5) * (T - 0.7), T - 0.7], [3, 0]] }),
+    senke: (T, R) => ({ turn: -0.4, hub: 'c1', segs: [[3, 0], [(R || 9) * (T + 0.4), T + 0.4]] }),
+    rad: (T, R) => ({ turn: 1.75, hub: 'c1', loop: true, segs: [[2.5, 0], [(R || 6.5) * (T + TAU - 1.75), T + TAU - 1.75]] }),
+  };
+
+  // Baut eine Kette aus Drehteilen und Bögen. Jedes Teil liegt genau dort, wo das
+  // Motorrad nach dem vorigen ankommt; mehr Schwierigkeit lässt mehr Tempo zu,
+  // dann muss man das Gas selbst dosieren.
+  function buildRide(p, r, d, q, spec) {
+    const g = q.gravity;
+    const { v } = spec;
+    const cap = v + Math.max(0, d - 0.25) * (0.3 + r() * 1.3);
+    const speed = v - 0.25;
+    let a = { rampe: 0.85, steil: 1.05, flach: 0.5, kante: 0 }[spec.from];
+    p.flat(10).cut().set({ cap, min: v - 0.5 }).flat(10);
+    if (a) p.bend(9, 0, a);
+    p.cut();
+    let start = null; // Lage im Weltkoordinatensystem
+    // Mittelpunkt des Motorrads t Sekunden nach dem Absprung
+    const fly = (t) => ({
+      x: p.x - Math.sin(a) * CG + speed * Math.cos(a) * t,
+      y: p.y + Math.cos(a) * CG + speed * Math.sin(a) * t - (g * t * t) / 2,
+    });
+    const trim = 1 - 0.12 * Math.max(0, d - 0.3);
+    for (const part of spec.parts) {
+      const dive = part.dive + (r() - 0.5) * 0.08;
+      const t = (speed * Math.sin(a) + Math.tan(dive) * speed * Math.cos(a)) / g;
+      const h0 = 0.24 - dive; // etwas flacher als der Flug, damit man sanft aufsetzt
+      const c = fly(t);
+      for (let i = 1; i <= 3; i++) p.gems.push(fly((t * i) / 4));
+      if (d > 0.35 && r() < 0.25 + d * 0.3) {
+        // Säge neben der Flugbahn, feststehend
+        const m = fly(t * 0.5);
+        const rad = 1 + d * 0.4;
+        p.saws.push({ x: m.x, y: m.y + (r() < 0.6 ? 1 : -1) * (rad + 2.7 - d * 0.5), r: rad, amp: 0, w: 0, ph: 0 });
+      }
+      const s = SHAPES[part.kind](part.out - h0, part.rad);
+      const lead = 2.6;
+      start = { x: c.x + Math.sin(h0) * CG - Math.cos(h0) * lead, y: c.y - Math.cos(h0) * CG - Math.sin(h0) * lead };
+      // Umriss aus Geraden und Kreisbögen
+      const pts = [{ x: 0, y: 0 }];
+      let h = h0;
+      let hub = null;
+      const from = [];
+      s.segs.forEach(([len, turn], i) => {
+        const l = i === 0 ? len : len * trim;
+        const o = pts[pts.length - 1];
+        from.push(pts.length - 1);
+        if (s.hub === 'c' + i) hub = { x: o.x - (Math.sin(h) * l) / turn, y: o.y + (Math.cos(h) * l) / turn };
+        const n = Math.max(2, Math.ceil(l / STEP));
+        for (let k = 1; k <= n; k++) {
+          const u = h + (turn * (k - 0.5)) / n;
+          const e = pts[pts.length - 1];
+          pts.push({ x: e.x + (Math.cos(u) * l) / n, y: e.y + (Math.sin(u) * l) / n });
+        }
+        h += turn;
+      });
+      if (typeof s.hub === 'number') hub = pts[Math.round((pts.length - 1) * s.hub)];
+      p.to(start.x, start.y);
+      const mv = s.turn ? { type: 'turn', turn: s.turn, cx: start.x + hub.x, cy: start.y + hub.y } : undefined;
+      p.set({ slab: true, arc: true, open: true, look: part.look, cap, min: v - 0.5, mv });
+      const N = pts.length - 1;
+      p.curve(N * STEP, (u) => { const e = pts[Math.round(u * N)]; return [e.x, e.y]; });
+      if (s.loop) p.loopFrom(from[1]);
+      p.cut();
+      a = h;
+      if (mv) {
+        // Weiter geht es von der gedrehten Endlage aus
+        const x = p.x - mv.cx;
+        const y = p.y - mv.cy;
+        p.to(mv.cx + x * Math.cos(s.turn) - y * Math.sin(s.turn), mv.cy + x * Math.sin(s.turn) + y * Math.cos(s.turn));
+        a += s.turn;
+      }
+      a = wrap(a);
+    }
+    for (let i = 1; i <= 3; i++) p.gems.push(fly(i * 0.35));
+    // Landung: 5.5 tiefer
+    const vy = speed * Math.sin(a);
+    const t = (vy + Math.sqrt(vy * vy + 2 * g * 5.5)) / g;
+    p.move(Math.max(4, speed * Math.cos(a) * t - 7.5), -3).runout(12, 3).flat(22).cut();
   }
 
   const PIECES = {
@@ -373,7 +492,11 @@
       platform(p, r, d, q, { type: 'slide', amp: 2.5 + d, w: 1.3 + r() * 0.6, ph: r() * TAU }, 0);
     },
     wender(p, r, d, q) {
-      platform(p, r, d, q, { type: 'flap', from: Math.PI * 0.5, pivot: 0.5, dur: 1.1, lead: 1.5 }, 0);
+      // Das Brett liegt schräg und dreht sich unter dem Motorrad nach oben.
+      buildRide(p, r, d, q, { from: 'flach', v: 16.5, parts: [
+        { kind: 'balken', out: 0.5, look: 'gewicht', rad: 0, dive: 0.7 },
+        { kind: 'balken', out: 0.55, look: 'gewicht', rad: 0, dive: 0.75 },
+      ] });
     },
     wippe(p, r, d, q) {
       const L = 8;
@@ -442,15 +565,16 @@
       p.move(slow ? 18 : 20 + d * 3, -3.5).runout(12, 3).flat(22).cut();
     },
     roehre(p, r, d) {
-      // Steil nach oben, dann dreht sich ein Balken unter das Motorrad.
+      // Steil nach oben auf einen schrägen Balken, der sich beim Darüberfahren dreht.
       p.flat(8).cut();
       p.set({ boost: 22 }).flat(8).cut();
       p.set({ boost: 18 }).flat(3).bend(7, 0, 1.4).cut();
       for (let i = 0; i < 4; i++) p.gems.push({ x: p.x + 0.8 + i * 0.7, y: p.y + 3 + i * 2.6 });
-      p.move(3, 7);
-      p.set({ slab: true, mv: { type: 'flap', from: -Math.PI / 2, pivot: 0.5, dur: 1, air: true } });
-      p.flat(17 - d * 5).cut();
-      p.move(5, -6).runout(10, 2).flat(18).cut();
+      p.move(3, 8);
+      const len = 17 - d * 4;
+      p.set({ slab: true, arc: true, open: true, look: 'speichen', min: 12, mv: { type: 'turn', turn: 0.62 } });
+      p.curve(len, (t) => [len * Math.cos(0.37) * t, -len * Math.sin(0.37) * t]).cut();
+      p.move(5, -3.5).runout(10, 2).flat(20).cut();
     },
     schacht(p, r, d, q) {
       // Sturzflug zwischen zwei Stachelreihen. Wer bremst oder zu früh Gas
@@ -517,33 +641,17 @@
       arc({ open: false }).bend(10, -1, 0).flat(4).cut();
       p.flat(16).cut();
     },
-    schale(p, r, d) {
-      // Grüne Schalen kippen mit und werfen das Motorrad in die nächste.
+    schale(p, r, d, q) {
+      // Grüne Schalen drehen sich beim Durchfahren mit und werfen in die nächste.
       const n = 2 + Math.round(r() * 0.7 + d);
-      const cap = 17 + Math.max(0, d - 0.3) * (0.2 + r() * 0.9);
-      p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, 0.87).cut();
-      for (let i = 0; i < n; i++) {
-        p.arc(1.15, 17, 15, 3);
-        p.move(15, -0.6 + (r() - 0.5) * 1.4);
-        const R = 9.5 - d * 0.5;
-        const turn = 0.75;
-        // in der Endlage 0.87 am Ende; gebaut wird die Startlage
-        const a = -0.95;
-        const mv = { type: 'tip', turn, lead: 14, dur: 1.9, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
-        p.set({ slab: true, arc: true, cap, min: 17, mv }).bend(R, a, 0.12).cut();
-        p.to(mv.cx + R * Math.sin(0.87), mv.cy - R * Math.cos(0.87));
-      }
-      p.arc(1.15, 17, 15, 3);
-      p.move(10, -5).runout(12, 3).flat(18).cut();
+      buildRide(p, r, d, q, { from: 'rampe', v: 16.5, parts: Array.from({ length: n }, () => ({ kind: 'schale', out: 0.85, look: '', rad: 0, dive: 0.78 })) });
     },
     schaukel(p, r, d, q) {
-      // Ein Balken schaukelt hin und her. Der Moment entscheidet über den Absprung.
-      const h = 2.4;
-      p.flat(16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.93, q.gravity, 3).cut();
-      const L = 16 - d * 4;
-      p.move(reach(q, 0.55, 3) * 0.5, -3);
-      p.set({ slab: true, cap: 19, mv: { type: 'swing', pivot: 0.5, amp: 0.16 + d * 0.22, w: 1.3 + d * 0.8, ph: r() * TAU } }).flat(L).cut();
-      p.move(6 + d * 2, -5.5).runout(10, 2).flat(24).cut();
+      // Ein Balken kippt unter dem Motorrad und wirft es in einen Bogen.
+      buildRide(p, r, d, q, { from: 'rampe', v: 16.5, parts: [
+        { kind: 'balken', out: 0.6, look: 'kranz', rad: 0, dive: 0.75 },
+        { kind: 'mulde', out: 0.75, look: '', rad: 0, dive: 0.78 },
+      ] });
     },
     kletter(p, r, d) {
       // Steile Kurven werfen von Absatz zu Absatz nach oben, dann geht es tief hinab.
@@ -641,6 +749,8 @@
       p.flat(140).cut();
     },
   };
+
+  RIDES.forEach((spec, i) => { PIECES['dreh' + (i + 1)] = (p, r, d, q) => buildRide(p, r, d, q, spec); });
 
   class Sim {
     // opt.level: Eintrag aus levels.js. Ohne Level läuft der Endlosmodus.
@@ -908,15 +1018,20 @@
               this.emit('clack', { x: (st.x0 + st.x1) / 2, y: st.py });
             }
           }
-        } else if (m.type === 'tip') {
-          // Kippt langsam in die Endlage, während das Motorrad heranfliegt
-          if (st.mt < 0 && st.x0 - b.cx < m.lead) st.mt = 0;
-          if (st.mt >= 0 && st.mt < m.dur) {
-            st.mt = Math.min(m.dur, st.mt + DT);
-            const u = st.mt / m.dur;
-            st.ang = m.turn * u * u * (3 - 2 * u);
-            st.va = (m.turn * 6 * u * (1 - u)) / m.dur;
+        } else if (m.type === 'turn') {
+          // Steht still, bis das Motorrad darauf ist, und dreht sich weich mit ihm mit.
+          if (b.ground && this.strips[b.strip] === st) {
+            if (st.from < 0) [st.from, st.u0] = [Math.min(b.s, st.len * 0.7), st.u];
+            const to = st.u0 + (1 - st.u0) * clamp((b.s - st.from) / (st.len - st.from - 0.4), 0, 1);
+            st.du = clamp((to - st.u) / DT, 0, (1.35 * Math.abs(b.v)) / st.len);
+          } else {
+            st.from = -1;
+            st.du *= 1 - 4 * DT;
           }
+          st.u = Math.min(1, st.u + st.du * DT);
+          const ang = m.turn * st.u * st.u * (3 - 2 * st.u);
+          st.va = (ang - st.ang) / DT;
+          st.ang = ang;
         } else if (m.type === 'gear') {
           if (b.ground && this.strips[b.strip] === st) {
             // Dreht sanft an und läuft danach aus
@@ -928,10 +1043,6 @@
             st.va *= 1 - DT;
             st.ang += st.va * DT;
           }
-        } else if (m.type === 'swing') {
-          const a = this.phase(m, st.x0);
-          st.ang = m.amp * Math.sin(a);
-          st.va = (m.amp * m.w * Math.cos(a) * this.mv) / PACE;
         } else if (m.type === 'kick') {
           if (st.mt < 0) continue;
           st.mt += DT;
@@ -1042,7 +1153,7 @@
       const m = this.at(b.strip, b.s);
       const st = this.strips[b.strip];
       // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
-      const sv = st.gone || (st.mv && ['see', 'swing'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
+      const sv = st.gone || (st.mv && ['see', 'turn'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
       // Merkt sich, ob das Tempo gepasst hat; nach einem Sturz steht der Grund da.
       this.off = st.tempo ? (st.gone ? -1 : this.pacing(st)) : 0;
       b.ground = false;

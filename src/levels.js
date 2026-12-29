@@ -1,10 +1,11 @@
 // 100 Level aus Abschnitten. Ein Buchstabe = ein Baustein aus sim.js:
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
-// U Kette aus drei Halbkreisen  E kippende Schalen  Y große Schüssel
-// J Kletterkurven  M Schaukel  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
+// U Kette aus drei Halbkreisen  E drehende Schalen  Y große Schüssel
+// J Kletterkurven  M Kippbalken  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
 // Tempo treffen (zu langsam und zu schnell stürzt): B Stacheltor  1 Trittsteine  2 Bremsplatten  3 Stacheldecke
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
+// a-z und α-ω: 50 Abschnitte aus Drehteilen und Bögen, siehe drehteile.js
 // | Kontrollpunkt
 //
 // Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder
@@ -32,6 +33,7 @@
   // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
   // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
   const RISK = {
+    V: [0, 0, 0, 0, 0, 0, 0],
     B: [0.33, 0.4, 0.43, 0.5, 0.58, 0.6, 0.6],
     1: [0.27, 0.32, 0.37, 0.4, 0.4, 0.4, 0.4],
     2: [0.1, 0.17, 0.25, 0.3, 0.45, 0.5, 0.57],
@@ -39,19 +41,70 @@
     G: [0, 0, 0.03, 0.03, 0.03, 0.04, 0.05],
     Z: [0, 0, 0, 0, 0.03, 0.03, 0.05],
     O: [0, 0, 0, 0.02, 0.03, 0.05, 0.1],
-    E: [0.02, 0.02, 0.03, 0.04, 0.05, 0.05, 0.06],
+    E: [0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.2],
     U: [0, 0, 0.05, 0.12, 0.13, 0.18, 0.18],
     Y: [0, 0, 0.13, 0.17, 0.27, 0.4, 0.45],
     J: [0, 0, 0, 0, 0, 0, 0],
-    M: [0, 0, 0.04, 0.05, 0.05, 0.1, 0.14],
+    M: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
     F: [0, 0, 0, 0, 0.03, 0.05, 0.05],
     Q: [0, 0, 0.1, 0.07, 0.07, 0.13, 0.17],
     N: [0, 0, 0, 0, 0.05, 0.2, 0.25],
     T: [0, 0, 0, 0, 0, 0, 0],
     A: [0, 0, 0, 0.03, 0.04, 0.07, 0.14],
     S: [0, 0, 0.03, 0.04, 0.09, 0.1, 0.1],
-    D: [0, 0, 0.02, 0.02, 0.03, 0.03, 0.03],
+    D: [0, 0.01, 0.03, 0.12, 0.2, 0.2, 0.2],
     I: [0.2, 0.22, 0.25, 0.28, 0.33, 0.4, 0.4],
+    // Drehteil-Abschnitte
+    a: [0, 0, 0, 0.03, 0.1, 0.12, 0.15],
+    b: [0, 0, 0, 0.01, 0.03, 0.15, 0.25],
+    c: [0, 0, 0, 0, 0, 0, 0],
+    d: [0, 0, 0, 0, 0, 0.07, 0.15],
+    e: [0, 0, 0, 0.03, 0.1, 0.1, 0.1],
+    f: [0, 0, 0, 0, 0, 0, 0],
+    g: [0, 0, 0, 0, 0, 0, 0],
+    h: [0, 0, 0, 0, 0, 0, 0],
+    i: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    j: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    k: [0, 0.01, 0.03, 0.03, 0.03, 0.17, 0.3],
+    l: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
+    m: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    n: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
+    o: [0, 0, 0, 0, 0, 0, 0],
+    p: [0, 0.01, 0.03, 0.08, 0.1, 0.1, 0.1],
+    q: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    r: [0, 0, 0, 0, 0, 0.03, 0.1],
+    s: [0, 0, 0, 0, 0, 0, 0],
+    t: [0, 0, 0, 0.03, 0.1, 0.17, 0.25],
+    u: [0.03, 0.03, 0.03, 0.07, 0.15, 0.17, 0.2],
+    v: [0.03, 0.03, 0.03, 0.03, 0.03, 0.12, 0.25],
+    w: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
+    x: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
+    y: [0, 0, 0, 0, 0, 0, 0],
+    z: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    α: [0.03, 0.03, 0.03, 0.1, 0.15, 0.15, 0.15],
+    β: [0, 0, 0, 0.01, 0.03, 0.03, 0.03],
+    γ: [0.03, 0.03, 0.03, 0.1, 0.15, 0.3, 0.45],
+    δ: [0, 0, 0, 0.01, 0.03, 0.23, 0.4],
+    ε: [0, 0, 0, 0, 0, 0, 0],
+    ζ: [0, 0, 0, 0.07, 0.15, 0.2, 0.25],
+    η: [0, 0, 0, 0.03, 0.1, 0.15, 0.2],
+    θ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.1, 0.15],
+    ι: [0.03, 0.03, 0.03, 0.15, 0.25, 0.33, 0.4],
+    κ: [0, 0.01, 0.03, 0.12, 0.2, 0.28, 0.35],
+    λ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
+    μ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    ν: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
+    ξ: [0.03, 0.03, 0.03, 0.1, 0.2, 0.33, 0.45],
+    ο: [0.1, 0.1, 0.1, 0.2, 0.35, 0.42, 0.5],
+    π: [0, 0, 0, 0, 0, 0, 0],
+    ρ: [0.03, 0.03, 0.03, 0.03, 0.1, 0.25, 0.4],
+    σ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+    τ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.1, 0.2],
+    υ: [0, 0, 0, 0.07, 0.15, 0.15, 0.15],
+    φ: [0, 0.01, 0.03, 0.03, 0.03, 0.08, 0.1],
+    χ: [0, 0.07, 0.15, 0.15, 0.15, 0.22, 0.35],
+    ψ: [0, 0, 0, 0, 0, 0, 0],
+    ω: [0.03, 0.1, 0.15, 0.2, 0.25, 0.33, 0.4],
     C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
   };
   // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
@@ -65,6 +118,16 @@
     return BASE[key] + q[i] + (q[i + 1] - q[i]) * (u - i);
   }
   const danger = (track, d) => [...track].reduce((s, k) => s + (k === '|' ? 0 : risk(k, d)), 0);
+
+  // Die 50 Drehteil-Abschnitte kommen ab Level 3 nach und nach dazu, jeder in zwei
+  // Mischungen: einmal mit einem alten Baustein, einmal mit einem anderen Drehteil.
+  const RIDES = globalThis.RiderRides;
+  const OLD = 'HGZLXOGLQZYVXFJN';
+  RIDES.forEach((q, i) => {
+    FROM[q.key] = 2 + i;
+    BASE[q.key] = 0.02 + 0.01 * q.parts.length;
+    SECTIONS.push(q.key + OLD[i % 16] + OLD[(i * 5 + 3) % 16], OLD[(i * 7 + 6) % 16] + q.key + RIDES[(i * 3 + 25) % 50 === i ? i - 1 : Math.floor(i * 0.6)].key);
+  });
 
   const COUNT = 100;
   const LEVELS = Array.from({ length: COUNT }, (_, n) => {

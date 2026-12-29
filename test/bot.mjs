@@ -6,6 +6,7 @@
 // "gut" plant voraus und muss durchkommen. "vollgas" hält am Boden immer und
 // tut in der Luft nichts; ab Level 50 darf er
 // nicht mehr durchkommen.
+import '../src/drehteile.js';
 import '../src/sim.js';
 import '../src/levels.js';
 const { Sim, DT } = globalThis.RiderSim;
