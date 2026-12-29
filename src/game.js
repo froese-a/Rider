@@ -569,7 +569,7 @@
   }
   // Alles, was sich dreht, leuchtet grün, damit man es sofort erkennt.
   const TURN = '#12f04c';
-  const turns = (st) => !!st.mv && ['see', 'gear', 'turn'].includes(st.mv.type);
+  const turns = (st) => !!st.ghost || (!!st.mv && ['see', 'gear', 'turn', 'gate'].includes(st.mv.type));
   // Verzierungen der Drehteile und Bögen, alle auf der Außenseite, wo niemand fährt.
   // each(Abstand, f) ruft f mit einer Funktion at(längs, nach außen) entlang der Bahn auf.
   const LOOKS = {
@@ -627,7 +627,7 @@
       e2.stroke();
     };
     const m = st.mv;
-    const c = m && m.type === 'turn' ? sim.world(st, st.px, st.py) : null;
+    const c = m && (m.type === 'turn' || m.type === 'gate') ? sim.world(st, st.px, st.py) : null;
     e2.save();
     e2.strokeStyle = e2.fillStyle = alpha(color, 0.85);
     e2.lineWidth = lw * 0.55;
@@ -1153,6 +1153,7 @@
     for (let i = Math.max(0, sim.low - 6); i < sim.strips.length; i++) {
       const st = sim.strips[i];
       if (st.x0 > right + 10) break;
+      if (st.off && (st.ghost || (st.mv && st.mv.type === 'gate'))) continue; // andere Stellung der Weiche
       if (st.x1 > left && !(st.gone && st.dy < -30)) seen.push(st);
     }
     // Bewegliche Teile zwischen zwei Rechenschritten zeichnen, sonst ruckeln sie

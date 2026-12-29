@@ -62,7 +62,8 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 ## Farben
 
-Grün leuchtet alles, was sich unter dem Motorrad dreht. Es steht still, bis das Motorrad darauf ist. Grüne Pfeile beschleunigen.
+Grün leuchtet alles, was sich unter dem Motorrad dreht. Es steht still, bis das Motorrad darauf ist. Ausnahme sind die
+Weichen in den Loopings: Sie schwenken um, während man durch den Looping fährt. Grüne Pfeile beschleunigen.
 Rot sind Sägen und Stacheln: Berühren heißt Sturz.
 
 ## Punkte und Diamanten

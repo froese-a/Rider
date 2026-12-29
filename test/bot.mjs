@@ -14,7 +14,7 @@ const LEVELS = globalThis.RiderLevels;
 
 // Rechnet voraus: n Schritte halten (hold) oder nicht, danach Standardverhalten:
 // am Boden Gas, in der Luft nur nach dem Katapult drehen.
-function look(sim, n, hold, steps, auto = true) {
+function look(sim, n, hold, steps, auto = true, pace = 99) {
   const c = sim.clone();
   let first = null;
   let kicked = auto && sim.b.free;
@@ -23,32 +23,41 @@ function look(sim, n, hold, steps, auto = true) {
     const b = c.b;
     if (b.ground) auto = !(kicked = false);
     if (b.free && auto) kicked = true;
-    c.step(i < n ? hold : b.ground ? true : kicked && b.rot < 4.4);
+    c.step(i < n ? hold : b.ground ? b.v < pace : kicked && b.rot < 4.4);
     if (!first) first = c.events.find((e) => e.type === 'land');
     c.events.length = 0;
   }
   return { ok: !c.dead, time: i, first, v: c.b.v };
 }
 
+// Findet sich auf lange Sicht kein Weg, zählt erst einmal die nächste Stelle.
 function gas(sim) {
-  if (look(sim, 0, true, 420).ok) return 0;
   let best = { time: -1, n: 0 };
-  for (const n of [12, 24, 36, 48, 66, 84, 108, 140, 180]) {
-    const r = look(sim, n, false, 420);
-    if (r.ok) return n;
-    if (r.time > best.time) best = { time: r.time, n };
+  for (const far of [420, 230]) {
+    if (look(sim, 0, true, far).ok) return 0;
+    for (const n of [12, 24, 36, 48, 66, 84, 108, 140, 180]) {
+      const r = look(sim, n, false, far);
+      if (r.ok) return n;
+      if (r.time > best.time) best = { time: r.time, n };
+    }
+    // Sonst ein gleichmäßiges Tempo versuchen; negativ heißt: dieses Tempo halten
+    for (let v = 10; v <= 21; v += 0.5) if (look(sim, 0, true, far, true, v).ok) return -v;
   }
   return best.n;
 }
 
 function air(sim, style, quick) {
-  if (quick && look(sim, 0, true, 480, false).ok) return 0;
-  let best = { val: -1e9, n: 0 };
-  for (let n = 0; n <= 320; n += 8) {
-    const r = look(sim, n, true, 480, false);
-    let val = r.ok ? 0 : -5000 + r.time;
-    if (r.first) val += style === 'flips' ? r.first.flips * 20 + r.first.perfect * 9 : r.first.perfect * 20 - r.first.flips;
-    if (val > best.val) best = { val, n };
+  let best;
+  for (const far of [480, 260]) {
+    if (quick && look(sim, 0, true, far, false).ok) return 0;
+    best = { val: -1e9, n: 0, ok: false };
+    for (let n = 0; n <= 320; n += 8) {
+      const r = look(sim, n, true, far, false);
+      let val = r.ok ? 0 : -5000 + r.time;
+      if (r.first) val += style === 'flips' ? r.first.flips * 20 + r.first.perfect * 9 : r.first.perfect * 20 - r.first.flips;
+      if (val > best.val) best = { val, n, ok: r.ok };
+    }
+    if (best.ok) break;
   }
   return best.n;
 }
@@ -64,10 +73,12 @@ function guess(sim) {
   return c;
 }
 
-function ride(sim, style, secs = 150, saves = null, until = Infinity, human = false) {
+// steady: hält außerhalb der Tempo-Abschnitte ein gleichmäßiges Tempo
+function ride(sim, style, secs = 150, saves = null, until = Infinity, human = false, steady = 0) {
   let seen = sim.checkNo;
   let left = 0;
   let coast = 0;
+  let pace = 99;
   let was = true;
   let k = 0;
   while (!sim.dead && !sim.won && sim.t < secs && sim.checkNo < until) {
@@ -78,9 +89,23 @@ function ride(sim, style, secs = 150, saves = null, until = Infinity, human = fa
     const b = sim.b;
     let hold;
     if (style === 'vollgas') hold = b.ground;
+    else if (b.ground && sim.strips[b.strip].tempo) {
+      // Tempo-Abschnitt: der Anzeige an der Bahn folgen, der ungenaue Fahrer mit Verzug
+      const st = sim.strips[b.strip];
+      if (k++ % (human ? 14 : 3) === 0) {
+        const rise = Math.max(0, (st.tempo[2] ?? st.pts.at(-1).y) - b.y);
+        const v = Math.sqrt(Math.max(0, b.v * b.v - 2 * sim.tune.gravity * rise));
+        coast = v < (st.tempo[0] + st.tempo[1]) / 2 + (human ? gauss() * 0.5 : 0) ? 0 : 1;
+      }
+      hold = coast <= 0;
+    }
     else if (b.ground) {
-      if (coast <= 0 && k++ % (human ? 48 : 24) === 0) coast = human ? Math.max(0, gas(guess(sim)) * (1 + gauss() * 0.3)) : gas(sim);
-      hold = coast-- <= 0;
+      if (!steady && coast <= 0 && k++ % (human ? 48 : 24) === 0) {
+        coast = gas(human ? guess(sim) : sim);
+        pace = coast < 0 ? -coast + (human ? gauss() * 0.7 : 0) : 99;
+        if (human && coast > 0) coast *= 1 + gauss() * 0.3;
+      }
+      hold = steady ? b.v < steady : coast-- <= 0 && b.v < pace;
     } else {
       if (was) {
         left = human ? air(guess(sim), style, true) : air(sim, style, style !== 'flips');
@@ -110,7 +135,7 @@ if (what === 'level') {
     const reach = (make) => {
       for (let n = 0; n < 26; n++) {
         const s = make(n);
-        const r = ride(s, 'perfekt', 400 + s.t, null, s.checkNo + 1, n % 2 === 1);
+        const r = ride(s, 'perfekt', 400 + s.t, null, s.checkNo + 1, n % 2 === 1, n % 3 === 2 ? 14 + (n % 7) : 0);
         if (!r.sim.dead && (r.sim.won || r.sim.checkNo > saves.length)) return { ...r, tries: n + 1 };
       }
       return null;

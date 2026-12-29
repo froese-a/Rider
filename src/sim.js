@@ -59,6 +59,11 @@
     trittsteine: { key: '1', at: 105, hard: true },
     bremsplatten: { key: '2', at: 135, hard: true },
     deckel: { key: '3', at: 85, hard: true },
+    weiche: { key: '4', at: 45, hard: true },
+    weichenbogen: { key: '5', at: 75, hard: true },
+    doppelweiche: { key: '6', at: 125, hard: true },
+    kipper: { key: '7', at: 62, hard: true },
+    gipfel: { key: '8', at: 28, hard: true },
   };
   // Die 50 Abschnitte mit Drehteilen aus drehteile.js
   const RIDES = globalThis.RiderRides;
@@ -221,6 +226,7 @@
       c.touched = -1;
       c.off = c.gone = false;
       c.posed = false; // Lage weicht von der gebauten ab
+      if (c.ghost) c.off = true; // zweite Stellung einer Weiche
       const m = c.mv;
       if (m) {
         const e = p[p.length - 1];
@@ -231,6 +237,11 @@
           c.px = p[0].x;
           c.py = p[0].y + m.r;
           c.posed = true;
+        }
+        if (m.type === 'gate') {
+          [c.px, c.py] = [m.cx, m.cy];
+          c.posed = true;
+          c.u = 0;
         }
         if (m.type === 'turn') {
           if (m.cx !== undefined) [c.px, c.py] = [m.cx, m.cy];
@@ -309,6 +320,56 @@
     rad: (T, R) => ({ turn: 1.75, hub: 'c1', loop: true, segs: [[2.5, 0], [(R || 6.5) * (T + TAU - 1.75), T + TAU - 1.75]] }),
   };
 
+  // Landung 5.5 tiefer nach einem Absprung mit Richtung a
+  function landing(p, a, v, g) {
+    const vy = v * Math.sin(a);
+    const t = (vy + Math.sqrt(vy * vy + 2 * g * 5.5)) / g;
+    p.move(Math.max(4, v * Math.cos(a) * t - 7.5), -3).runout(12, 3).flat(22).cut();
+  }
+  // Später eine Säge an der Flugbahn des letzten Sprungs, mal darüber, mal darunter
+  function guard(p, r, d, a, v, g, dx) {
+    if (d < 0.3) return;
+    const rad = 1 + d * 0.5;
+    p.cross(dx, Math.tan(a), v, g, rad, (r() < 0.6 ? 1 : -1) * (rad + 2.4 - d * 0.7), 0, 0);
+  }
+  // Anfangs hält der Looping das Tempo von selbst, später braucht er Gas.
+  const hold = (d) => 15 - Math.max(0, d - 0.2) * 7;
+  const line = (p, len, a) => p.curve(len, (t) => [len * Math.cos(a) * t, len * Math.sin(a) * t]);
+  const inner = (p, us) => {
+    const q = p.cur.pts;
+    for (const u of us) {
+      const i = Math.round((q.length - 2) * u);
+      const l = Math.hypot(q[i + 1].x - q[i].x, q[i + 1].y - q[i].y);
+      p.gems.push({ x: q[i].x - (q[i + 1].y - q[i].y) / l, y: q[i].y + (q[i + 1].x - q[i].x) / l });
+    }
+  };
+
+  // Looping mit gerader Weiche: Der grüne Balken führt in Richtung a hinein, dreht
+  // sich um seine Mitte und führt in Richtung b (nach unten) wieder hinaus.
+  function gateBar(p, R, a, b, look, min) {
+    const tan = R / Math.tan((Math.PI - a + b) / 2); // Mitte des Balkens bis zum Kreis
+    const stub = 1.6;
+    const half = tan - stub;
+    const mv = { type: 'gate', turn: b - a, cx: p.x + half * Math.cos(a), cy: p.y + half * Math.sin(a) };
+    p.set({ slab: true, arc: true, open: true, look, min, mv });
+    line(p, 2 * half, a).cut();
+    p.set({ slab: true, arc: true, open: true, min });
+    line(p, stub, a).bend(R, a, TAU + b);
+    line(p, stub, b).loopFrom(0);
+    inner(p, [0.3, 0.45, 0.6]);
+    p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min });
+    line(p, 2 * half, b).cut();
+  }
+  // Looping mit gebogener Weiche: Das grüne Bodenstück gleitet auf dem Kreis zurück.
+  // Hinein in Richtung a, hinaus in Richtung b, w = Länge des Stücks als Winkel.
+  function gateArc(p, R, a, b, w, look, min) {
+    const mv = { type: 'gate', turn: b - w - a, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
+    p.set({ slab: true, arc: true, open: true, look, min, mv }).bend(R, a, a + w).cut();
+    p.set({ slab: true, arc: true, open: true, min }).bend(R, a + w, TAU + b - w).loopFrom(0);
+    inner(p, [0.25, 0.42, 0.6]);
+    p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min }).bend(R, b - w, b).cut();
+  }
+
   // Baut eine Kette aus Drehteilen und Bögen. Jedes Teil liegt genau dort, wo das
   // Motorrad nach dem vorigen ankommt; mehr Schwierigkeit lässt mehr Tempo zu,
   // dann muss man das Gas selbst dosieren.
@@ -318,7 +379,10 @@
     const cap = v + Math.max(0, d - 0.25) * (0.3 + r() * 1.3);
     const speed = v - 0.25;
     let a = { rampe: 0.85, steil: 1.05, flach: 0.5, kante: 0 }[spec.from];
-    p.flat(10).cut().set({ cap, min: v - 0.5 }).flat(10);
+    // Wo Dauergas zu schnell wäre, stehen Bremspfeile an der Auffahrt.
+    if (cap > v + 0.6) p.set({ mark: 'slow' }).flat(24).cut();
+    else p.flat(10).cut();
+    p.set({ cap, min: v - 0.5 }).flat(10);
     if (a) p.bend(9, 0, a);
     p.cut();
     let start = null; // Lage im Weltkoordinatensystem
@@ -380,10 +444,7 @@
       a = wrap(a);
     }
     for (let i = 1; i <= 3; i++) p.gems.push(fly(i * 0.35));
-    // Landung: 5.5 tiefer
-    const vy = speed * Math.sin(a);
-    const t = (vy + Math.sqrt(vy * vy + 2 * g * 5.5)) / g;
-    p.move(Math.max(4, speed * Math.cos(a) * t - 7.5), -3).runout(12, 3).flat(22).cut();
+    landing(p, a, speed, g);
   }
 
   const PIECES = {
@@ -672,8 +733,8 @@
       p.flat(d > 0.25 ? 26 : 12).cut().set({ cap: 13 + d }).flat(8).cut();
       p.move(8.5, -7).set({ slab: true, arc: true }).bend(R, -1.3, 0.9).cut();
       p.arc(1.26, 21, 15, 5);
-      if (d > 0.25) p.cross(14, 1.26, 22, 15, 0.9 + d * 0.6, (r() < 0.6 ? -1 : 1) * (3.3 + d * 0.3), 5, 1.4 + d * 0.4);
-      p.move(19 + d * 3, -5).runout(12, 3).flat(22).cut();
+      if (d > 0.25) p.cross(14, 1.26, 22, 15, 0.9 + d * 0.6, (r() < 0.6 ? -1 : 1) * (3.7 + d * 0.3), 5, 1.4 + d * 0.4);
+      p.move(19 + d, -5).runout(12, 3).flat(22).cut();
     },
     kreisel(p, r, d) {
       // Zwei Sägen kreisen in der Flugbahn. Den Moment abpassen und hindurch.
@@ -740,6 +801,79 @@
       p.gems.push({ x: p.x + 6, y: p.y + top });
       p.move(7, top - 3).set({ slab: true }).flat(14).curve(16, (t) => [16 * t, -3 * (1 - Math.cos(Math.PI * t))]).cut();
       p.flat(16).cut();
+    },
+    // ---- Weichen und lange Kippbahn ----
+    weiche(p, r, d, q) {
+      const R = 5.2 + r() * 1.2;
+      const a = 1.15 + r() * 0.15;
+      const b = -0.38;
+      p.flat(14).cut().set({ boost: 21, min: 16 }).flat(3).bend(8, 0, a).cut();
+      gateBar(p, R, a, b, r() < 0.5 ? 'leiter' : '', hold(d));
+      // Schwung holen und hinaus
+      p.set({ slab: true, arc: true, open: true, min: 16.5 - d * 2.5, cap: 17.5 + d * 2 }).bend(9, b, 0.6).cut();
+      guard(p, r, d, 0.6, 17, q.gravity, 11);
+      landing(p, 0.6, 17, q.gravity);
+    },
+    weichenbogen(p, r, d, q) {
+      const R = 7 + r() * 1.5;
+      const out = 0.25 + r() * 0.2;
+      p.flat(14).cut().set({ boost: 21, min: 16 }).flat(3).bend(9, 0, 0.45).cut();
+      p.arc(0.48, 20, q.gravity, 3);
+      // Sprung auf den Anfang, der schräg nach unten in den Looping führt
+      const t = (20 * Math.sin(0.45) + 20 * Math.cos(0.45) * 0.36) / q.gravity;
+      p.move(20 * Math.cos(0.45) * t - 5, 20 * Math.sin(0.45) * t - (q.gravity * t * t) / 2 + 0.9);
+      p.set({ slab: true, arc: true, open: true, min: 16 });
+      line(p, 10, -0.26).cut();
+      gateArc(p, R, -0.26, out, 1.35, r() < 0.5 ? 'zahn' : '', hold(d));
+      p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
+      line(p, 2.5, out).cut();
+      guard(p, r, d, out, 16.7, q.gravity, 9);
+      landing(p, out, 16.7, q.gravity);
+    },
+    doppelweiche(p, r, d, q) {
+      // Kleiner Looping mit gerader Weiche, direkt dahinter ein großer mit gebogener
+      const look = ['', 'leiter', 'doppel'][Math.floor(r() * 3)];
+      const b = -0.38;
+      p.flat(14).cut().set({ boost: 21, min: 16 }).flat(3).bend(8, 0, 1.2).cut();
+      gateBar(p, 4.9 + r() * 0.5, 1.2, b, look, hold(d));
+      const a = -0.24;
+      p.set({ slab: true, arc: true, open: true, min: 15 }).bend(16, b, a);
+      line(p, 5.5, a).cut(); // Abstand, damit sich die Loopings nicht überschneiden
+      const out = 0.26 + r() * 0.12;
+      gateArc(p, 7.2 + r() * 0.8, a, out, 1.32, look, hold(d));
+      p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
+      line(p, 2.5, out).cut();
+      guard(p, r, d, out, 16.7, q.gravity, 9);
+      landing(p, out, 16.7, q.gravity);
+    },
+    kipper(p, r, d, q) {
+      // Die lange grüne Bahn liegt flach an der Straße und kippt mit dem Motorrad
+      // immer steiler nach oben, bis knapp unter eine schräge Reihe Sägen.
+      const len = 38 + r() * 8;
+      const end = 0.72 + r() * 0.1;
+      const v = 17;
+      p.flat(20).cut();
+      const { x, y } = p;
+      const rad = 1.6;
+      const up = (rad + 0.45 + CG + 0.75 - d * 0.3) / Math.cos(end); // Abstand der Sägen
+      for (let s = 3; s < len - 1; s += 4.1) p.saws.push({ x: x + s * Math.cos(end), y: y + s * Math.sin(end) + up, r: rad, amp: 0, w: 0, ph: 0 });
+      for (let i = 1; i <= 6; i++) {
+        const u = i / 7;
+        const a = end * u * u * (3 - 2 * u);
+        p.gems.push({ x: x + len * u * Math.cos(a) - Math.sin(a), y: y + len * u * Math.sin(a) + Math.cos(a) });
+      }
+      p.set({ slab: true, arc: true, open: true, look: ['', 'leiter', 'pfeile'][Math.floor(r() * 3)], cap: v + d * 2.5, min: v - 1 - d * 4, mv: { type: 'turn', turn: end, cx: x, cy: y } }).flat(len).cut();
+      p.to(x + len * Math.cos(end), y + len * Math.sin(end)).arc(Math.tan(end), v, q.gravity, 3);
+      guard(p, r, d, end, v, q.gravity, 14);
+      landing(p, end, v, q.gravity);
+    },
+    gipfel(p, r, d, q) {
+      // Zwei steile Bögen, dazwischen eine Schlucht: fast senkrecht hoch und drüben hinab
+      const a = 1.2 + r() * 0.08;
+      const v = 14.5;
+      p.flat(16).cut().set({ cap: v + d * 2, min: v - 0.5 - d * 2.5 }).flat(8).bend(10, 0, a).cut();
+      for (const t of [0.35, 0.65, 0.95]) p.gems.push({ x: p.x + v * Math.cos(a) * t - 0.5, y: p.y + v * Math.sin(a) * t - (q.gravity * t * t) / 2 + 0.3 });
+      p.move(4.6 + d * 0.8, 0).bend(15, -1.12, 0).flat(18).cut();
     },
     kontrolle(p) {
       p.flat(36).cut();
@@ -1017,6 +1151,22 @@
               st.ang = 0;
               this.emit('clack', { x: (st.x0 + st.x1) / 2, y: st.py });
             }
+          }
+        } else if (m.type === 'gate') {
+          // Weiche: schwenkt um, während das Motorrad durch den Looping dahinter
+          // fährt, und verbindet dann dessen Ende mit der Weiterfahrt.
+          if (st.off || !b.ground || b.strip !== i + 1) {
+            st.va = 0;
+            continue;
+          }
+          st.u = Math.max(st.u, clamp(b.s / (this.strips[i + 1].len * 0.82), 0, 1));
+          const ang = m.turn * st.u * st.u * (3 - 2 * st.u);
+          st.va = (ang - st.ang) / DT;
+          st.ang = ang;
+          if (st.u === 1) {
+            st.off = true;
+            this.strips[i + 2].off = false;
+            this.emit('clack', { x: st.px, y: st.py });
           }
         } else if (m.type === 'turn') {
           // Steht still, bis das Motorrad darauf ist, und dreht sich weich mit ihm mit.

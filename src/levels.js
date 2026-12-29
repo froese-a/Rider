@@ -5,6 +5,7 @@
 // Tempo treffen (zu langsam und zu schnell stürzt): B Stacheltor  1 Trittsteine  2 Bremsplatten  3 Stacheldecke
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
+// Weichen: 4 gerade  5 gebogen  6 doppelt   7 lange Kippbahn unter Sägen   8 zwei steile Bögen
 // a-z und α-ω: 50 Abschnitte aus Drehteilen und Bögen, siehe drehteile.js
 // | Kontrollpunkt
 //
@@ -27,17 +28,20 @@
     // Mit Tempo-Abschnitten
     'E3Z', 'U3G', 'O3X', 'Z3L', 'Y3E', 'F3U', 'Z2O', 'E2J', 'U2Y', 'J2F', 'BZU', 'EBO',
     'JBE', 'UBM', 'FB3', '1UZ', 'O1E', 'Y1J', '1MB', 'T13', '2N1', 'AB2', 'S3D', 'I2B',
+    // Weichen und Kippbahn
+    'G8Z', '4HZ', '7HO', '8Z4', 'E5G', '687', 'U7L', '5X8', 'Y64', 'J7M', '8F6', 'O47', 'N58', '6T7',
   ];
   // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { 3: 7, 2: 10, B: 12, 1: 15, H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
+  const FROM = { 8: 2, 4: 3, 7: 4, 5: 6, 6: 8, 3: 7, 2: 10, B: 12, 1: 15, H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
   // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
   // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
   const RISK = {
+    7: [0, 0, 0, 0.03, 0.06, 0.06, 0.06],
     V: [0, 0, 0, 0, 0, 0, 0],
-    B: [0.33, 0.4, 0.43, 0.5, 0.58, 0.6, 0.6],
-    1: [0.27, 0.32, 0.37, 0.4, 0.4, 0.4, 0.4],
-    2: [0.1, 0.17, 0.25, 0.3, 0.45, 0.5, 0.57],
-    3: [0.13, 0.13, 0.17, 0.2, 0.23, 0.23, 0.23],
+    B: [0.02, 0.05, 0.15, 0.18, 0.25, 0.35, 0.4],
+    1: [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.15],
+    2: [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.15],
+    3: [0.03, 0.05, 0.06, 0.08, 0.1, 0.12, 0.17],
     G: [0, 0, 0.03, 0.03, 0.03, 0.04, 0.05],
     Z: [0, 0, 0, 0, 0.03, 0.03, 0.05],
     O: [0, 0, 0, 0.02, 0.03, 0.05, 0.1],
@@ -108,7 +112,7 @@
     C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
   };
   // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
-  const BASE = { B: 0.03, 1: 0.03, 2: 0.03, 3: 0.03, E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
+  const BASE = { 4: 0.03, 5: 0.04, 6: 0.05, 7: 0.03, 8: 0.03, B: 0.03, 1: 0.03, 2: 0.03, 3: 0.03, E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
 
   function risk(key, d) {
     const q = RISK[key];
@@ -168,7 +172,9 @@
       }
       // Passt die Schwierigkeit, und wiederholt sich möglichst wenig?
       const all = list.join('');
-      const off = Math.abs(danger(all, l.d) - l.target) / l.target + 0.08 * repeats(all) + 0.6 * (list.length - new Set(list).size);
+      const off = Math.abs(danger(all, l.d) - l.target) / l.target + 0.08 * repeats(all) + 0.6 * (list.length - new Set(list).size)
+        // In der zweiten Hälfte soll Dauergas nie reichen
+        + (i >= 45 && !/[B123I]/.test(all) ? 0.6 : 0);
       if (!best || off < best.off) best = { off, list };
     }
     const checks = Math.max(2, Math.round((l.parts - 1) * l.keep));
