@@ -125,6 +125,7 @@
     if (back) sim = back;
     else {
       sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
+      if (again && level && tries > 4) sim.t = Math.random() * 6; // siehe retry in sim.js
       setWorld(level ? level.world : 0);
       time = 0;
     }
@@ -554,7 +555,7 @@
   }
   // Alles, was sich dreht, leuchtet grün, damit man es sofort erkennt.
   const TURN = '#12f04c';
-  const turns = (st) => !!st.mv && ['flap', 'see', 'gear'].includes(st.mv.type);
+  const turns = (st) => !!st.mv && ['flap', 'see', 'gear', 'swing'].includes(st.mv.type);
   function drawArc(st, lw) {
     const p = st.pts.map((q) => sim.world(st, q.x, q.y));
     const n = p.length - 1;
@@ -612,8 +613,17 @@
   function drawSaws(left, right) {
     for (const w of sim.saws) {
       if (w.x + w.r < left || w.x - w.r > right) continue;
-      const x = X(w.x);
-      const y = Y(sim.sawY(w));
+      const q = sim.sawAt(w);
+      const x = X(q.x);
+      const y = Y(q.y);
+      if (w.orb) {
+        e2.beginPath();
+        e2.moveTo(X(w.x), Y(w.y));
+        e2.lineTo(x, y);
+        e2.strokeStyle = '#a30508';
+        e2.lineWidth = 0.28 * S;
+        e2.stroke();
+      }
       const n = Math.round(w.r * 6);
       const turn = clock * 5;
       e2.beginPath();
@@ -697,7 +707,7 @@
           e2.lineWidth = lw;
           e2.stroke();
         }
-      } else if (m.type === 'flap' || m.type === 'see') {
+      } else if (m.type === 'flap' || m.type === 'see' || m.type === 'swing') {
         const q = sim.world(st, st.px, st.py);
         const y = m.type === 'see' ? q.y - 0.9 : q.y;
         if (m.type === 'see') {

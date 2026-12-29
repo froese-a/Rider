@@ -35,6 +35,12 @@
     roehre: { key: 'V', at: 90, hard: true },
     schacht: { key: 'N', at: 110, hard: true },
     ring: { key: 'X', at: 130, hard: true },
+    schale: { key: 'E', at: 20, hard: true },
+    kaskade: { key: 'U', at: 35, hard: true },
+    schuessel: { key: 'Y', at: 55, hard: true },
+    kletter: { key: 'J', at: 70, hard: true },
+    schaukel: { key: 'M', at: 95, hard: true },
+    kreisel: { key: 'F', at: 115, hard: true },
     looping: { key: 'L', at: 15, hard: true },
     klappe: { key: 'K', at: 25, hard: false },
     platte: { key: 'P', at: 40, hard: true },
@@ -190,14 +196,15 @@
         c.px = p[0].x + (e.x - p[0].x) * u;
         c.py = p[0].y + (e.y - p[0].y) * u;
         if (m.type === 'gear') {
-          c.px = p[0].x;
-          c.py = p[0].y + m.r;
+          c.px = m.cx === undefined ? p[0].x : m.cx;
+          c.py = m.cy === undefined ? p[0].y + m.r : m.cy;
           c.posed = true;
         }
         if (m.type === 'flap') {
           c.off = c.posed = true;
           c.ang = m.from;
         }
+        if (m.type === 'swing') c.posed = true;
         if (m.type === 'see') {
           c.posed = true;
           c.ang = m.rest;
@@ -246,8 +253,8 @@
       const h = 2 + r() * 0.6;
       const w = 12 + r() * 4 + d * 5;
       const drop = 1 + r() * 2;
-      p.flat(d > 0.6 ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
-      if (d > 0.6) p.saw(14, 2.5, 1.2 + d * 0.5, 8.5 - d, 1.3 + d * 0.5, r() * TAU);
+      p.flat(d > 0.35 ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
+      if (d > 0.35) p.saw(14, 2.5, 1.2 + d * 0.5, 8.5 - d, 1.3 + d * 0.5, r() * TAU);
       p.move(w, -drop).runout(10, 2);
       p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
@@ -342,12 +349,12 @@
       p.flat(reach(q, a, 5) * 0.85 - 12).cut();
     },
     turbo(p, r, d, q) {
-      p.flat(d > 0.5 ? 20 : 10).cut();
+      p.flat(d > 0.32 ? 24 : 10).cut();
       p.flat(9);
       const h = 5 + r();
       const w = 26 + d * 6;
       p.flat(7).cut().set({ boost: true }).ramp(h * 2.6, h).cut();
-      if (d > 0.5) p.saw(30, 10.5, 1.4 + d * 0.8, 9 - d * 2, 1.2 + d * 0.4, r() * TAU);
+      if (d > 0.32) p.saw(30, 10.5, 1.4 + d * 0.8, 9 - d * 2, 1.2 + d * 0.4, r() * TAU);
       p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 29) - w - 14).cut();
     },
     stufen(p, r, d) {
@@ -356,7 +363,7 @@
       const n = 2 + Math.round(r() + d * 2.5);
       p.flat(14).bend(12, 0, Math.PI / 4).curve(2, (t) => [2 * t, 2 * t]).cut();
       const len = 9.5 - d * 3;
-      const amp = Math.max(0, d - 0.4) * 2.2;
+      const amp = Math.max(0, d - 0.25) * 1.2;
       const ph = r() * TAU;
       for (let i = 0; i < n; i++) {
         p.gems.push({ x: p.x + 3.4, y: p.y + 3.4 });
@@ -372,8 +379,8 @@
       // Später bremsen sie weniger ab, dann muss man das Gas selbst dosieren.
       const n = 2 + Math.round(r() * 0.8 + d * 2);
       const up = 0.87;
-      const cap = 17 + Math.max(0, d - 0.4) * (0.5 + r() * 3);
-      const amp = Math.max(0, d - 0.35) * 2;
+      const cap = 17 + Math.max(0, d - 0.25) * (0.4 + r() * 2.4);
+      const amp = Math.max(0, d - 0.25) * 1.7;
       p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, up).cut();
       for (let i = 0; i < n; i++) {
         p.arc(1.15, 17, 15, 3);
@@ -385,11 +392,11 @@
     },
     saege(p, r, d) {
       const h = 4;
-      p.flat(d > 0.45 ? 34 : 16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      p.flat(d > 0.28 ? 34 : 16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
       const amp = Math.max(0, d - 0.2) * 1.2;
       p.saw(7, -1.6 - amp, 3, amp, 2.4, r() * TAU).saw(15.5, -3.2 - amp, 3, amp, 2.4, r() * TAU);
       // Eine dritte Säge pendelt durch die Flugbahn: den richtigen Moment abwarten.
-      if (d > 0.45) p.saw(17, 5.5, 1.3 + d * 0.5, 8.5 - d, 1.4 + d * 0.5, r() * TAU);
+      if (d > 0.28) p.saw(17, 5.5, 1.3 + d * 0.5, 8.5 - d, 1.4 + d * 0.5, r() * TAU);
       p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
     },
     roehre(p, r, d) {
@@ -408,11 +415,11 @@
       // wegnimmt, fällt zu steil.
       const v = 12;
       // Später bremst die Bahn nicht mehr ganz ab, dann muss man selbst vom Gas.
-      const slow = d > 0.5;
+      const slow = d > 0.4;
       if (slow) p.set({ mark: 'slow' });
       p.flat(slow ? 24 : 12).cut();
-      p.set({ cap: v + Math.max(0, d - 0.5) * (0.8 + r() * 1.8) }).flat(12).cut();
-      const half = 3.7 - d * 0.7;
+      p.set({ cap: v + Math.max(0, d - 0.4) * (0.9 + r() * 1.9) }).flat(12).cut();
+      const half = 3.5 - d * 0.55;
       const at = (t, side) => {
         const l = Math.hypot(v, q.gravity * t);
         return {
@@ -441,6 +448,93 @@
       p.set({ slab: true, arc: true, cap: 15, mv: { type: 'gear', r: R, turn: 1.75 } });
       p.bend(R, 0, TAU * 0.83).loopFrom(0).cut();
       p.to(x + 15, y - 2.5).runout(12, 2).flat(20).cut();
+    },
+    kaskade(p, r, d) {
+      // Senkrecht hoch in einen Halbkreis, der wirft nach unten in einen zweiten,
+      // der wieder hoch in einen dritten, und der führt auf die Bahn.
+      const r1 = 3.3 + r() * 0.5;
+      const R = 2 * r1;
+      const Q = Math.PI / 2;
+      p.flat(14).cut().set({ boost: 25 - d }).flat(3).bend(6.5, 0, Q).cut();
+      const x0 = p.x;
+      const cy = p.y + 2.6 + R;
+      const arc = (extra) => p.set({ slab: true, arc: true, open: true, ...extra });
+      p.to(x0 + 0.15, cy + 0.6 + d);
+      arc();
+      for (const a of [2.1, 3.1, 4.1]) p.gems.push({ x: x0 - r1 + Math.sin(a) * (r1 - 1), y: cy + 0.6 + d - Math.cos(a) * (r1 - 1) });
+      p.bend(r1, Q, 3 * Q).loopFrom(0).cut();
+      // Der untere Halbkreis hat dort eine Lücke, wo es vorher hochging.
+      const a = Math.asin(2.2 / R);
+      p.to(x0 - 2 * r1, cy);
+      arc().bend(R, -Q, -a).cut();
+      p.move(3.3, -3.3 * Math.tan(a) - 0.3);
+      arc().bend(R, -a, 1.1).cut();
+      p.arc(1.9, 19, 15, 4);
+      if (d > 0.35) p.saw(14, 14, 0.9 + d * 0.7, 7, 1.4 + d * 0.5, r() * TAU);
+      p.move(20 + d, -0.5);
+      arc({ open: false }).bend(10, -1, 0).flat(4).cut();
+      p.flat(16).cut();
+    },
+    schale(p, r, d) {
+      // Grüne Schalen kippen mit und werfen das Motorrad in die nächste.
+      const n = 2 + Math.round(r() * 0.7 + d);
+      const cap = 17 + Math.max(0, d - 0.3) * (0.2 + r() * 0.9);
+      p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, 0.87).cut();
+      for (let i = 0; i < n; i++) {
+        p.arc(1.15, 17, 15, 3);
+        p.move(17, -0.6 + (r() - 0.5) * 1.4);
+        const R = 8 - d * 0.4;
+        const turn = 0.75;
+        // in der Endlage 0.87 am Ende; gebaut wird die Startlage
+        const a = -0.95;
+        const mv = { type: 'gear', turn, soft: true, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
+        p.set({ slab: true, arc: true, cap, min: 17, mv }).bend(R, a, 0.12).cut();
+        p.to(mv.cx + R * Math.sin(0.87), mv.cy - R * Math.cos(0.87));
+      }
+      p.arc(1.15, 17, 15, 3);
+      p.move(10, -5).runout(12, 3).flat(18).cut();
+    },
+    schaukel(p, r, d, q) {
+      // Ein Balken schaukelt hin und her. Der Moment entscheidet über den Absprung.
+      const h = 2.4;
+      p.flat(16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.93, q.gravity, 3).cut();
+      const L = 16 - d * 4;
+      p.move(reach(q, 0.55, 3) * 0.5, -3);
+      p.set({ slab: true, cap: 19, mv: { type: 'swing', pivot: 0.5, amp: 0.16 + d * 0.22, w: 1.3 + d * 0.8, ph: r() * TAU } }).flat(L).cut();
+      p.move(6 + d * 2, -5.5).runout(10, 2).flat(24).cut();
+    },
+    kletter(p, r, d) {
+      // Steile Kurven werfen von Absatz zu Absatz nach oben, dann geht es tief hinab.
+      const n = 2 + Math.round(r() * 0.6 + d);
+      const up = 1.22;
+      p.flat(12).cut();
+      for (let i = 0; i < n; i++) {
+        p.set({ boost: 19, slab: i > 0 }).flat(2).bend(5, 0, up).cut();
+        for (const t of [0.5, 0.9, 1.4]) p.gems.push({ x: p.x + 6.6 * t, y: p.y + CG + 17.8 * t - 7.5 * t * t });
+        if (d > 0.35) p.saw(1.5, 13.5, 1.2 + d * 0.5, 2 + d * 1.6, 1.2 + d * 0.6, r() * TAU);
+        p.move(6.5, 6 - d * 0.6).set({ slab: true, ...(i === n - 1 ? { cap: 15, min: 13.5 } : {}) }).flat(i === n - 1 ? 21 - d * 3 : 12 - d * 2).cut();
+      }
+      p.move(10, -8).set({ slab: true, arc: true }).bend(14, -1, 0).flat(3).cut().flat(16).cut();
+    },
+    schuessel(p, r, d) {
+      // Sturz in eine große Schüssel, mit viel Schwung auf der anderen Seite hinaus.
+      const R = 12 + r() * 2;
+      p.flat(d > 0.25 ? 26 : 12).cut().set({ cap: 13 + d }).flat(8).cut();
+      p.move(8.5, -7).set({ slab: true, arc: true }).bend(R, -1.3, 0.9).cut();
+      p.arc(1.26, 21, 15, 5);
+      if (d > 0.25) p.saw(14, 9, 0.9 + d * 0.6, 8, 1.6 + d * 0.5, r() * TAU);
+      p.move(19 + d * 3, -5).runout(12, 3).flat(22).cut();
+    },
+    kreisel(p, r, d) {
+      // Zwei Sägen kreisen in der Flugbahn. Den Moment abpassen und hindurch.
+      const h = 4;
+      p.flat(30).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      const ph = r() * TAU;
+      const n = d > 0.75 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        p.saws.push({ x: p.x + 14, y: p.y + 5.9, r: 0.7 + d * 0.5, amp: 0, orb: 5, w: 1.7 + d * 0.5, ph: ph + (i / n) * TAU });
+      }
+      p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
     },
     kontrolle(p) {
       p.flat(36).cut();
@@ -704,13 +798,23 @@
           }
         } else if (m.type === 'gear') {
           if (b.ground && this.strips[b.strip] === st) {
-            st.va = (m.turn / st.len) * b.v;
-            st.ang = m.turn * clamp(b.s / st.len, 0, 1);
+            if (m.soft) {
+              // Fertig gedreht, bevor das Motorrad abspringt
+              const u = clamp(b.s / st.len / 0.75, 0, 1);
+              st.ang = Math.max(st.ang, m.turn * u * u * (3 - 2 * u));
+              st.va = 0;
+            } else {
+              st.va = (m.turn / st.len) * b.v;
+              st.ang = m.turn * clamp(b.s / st.len, 0, 1);
+            }
             st.mt = 0;
           } else if (st.mt >= 0) {
             st.va *= 1 - DT;
             st.ang += st.va * DT;
           }
+        } else if (m.type === 'swing') {
+          st.ang = m.amp * Math.sin(m.w * this.t + m.ph);
+          st.va = m.amp * m.w * Math.cos(m.w * this.t + m.ph);
         } else if (m.type === 'kick') {
           if (st.mt < 0) continue;
           st.mt += DT;
@@ -753,8 +857,10 @@
       st.ang += st.va * DT;
     }
 
-    sawY(w) {
-      return w.y + w.amp * Math.sin(w.w * this.t + w.ph);
+    // Lage einer Säge: pendelt auf und ab oder kreist mit Abstand orb
+    sawAt(w) {
+      const a = w.w * this.t + w.ph;
+      return w.orb ? { x: w.x + w.orb * Math.cos(a), y: w.y + w.orb * Math.sin(a) } : { x: w.x, y: w.y + w.amp * Math.sin(a) };
     }
 
     collect() {
@@ -779,8 +885,9 @@
       else this.stepAir(hold);
       if (this.dead || this.won) return;
       for (const w of this.saws) {
-        if (Math.abs(w.x - b.cx) > 8) continue;
-        if (Math.hypot(w.x - b.cx, this.sawY(w) - b.cy) < w.r + 0.45) {
+        if (Math.abs(w.x - b.cx) > 12) continue;
+        const q = this.sawAt(w);
+        if (Math.hypot(q.x - b.cx, q.y - b.cy) < w.r + 0.45) {
           this.crash('saw');
           return;
         }
@@ -814,7 +921,7 @@
       const m = this.at(b.strip, b.s);
       const st = this.strips[b.strip];
       // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
-      const sv = st.gone || (st.mv && st.mv.type === 'see') ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
+      const sv = st.gone || (st.mv && ['see', 'swing'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
       b.ground = false;
       b.vx = Math.cos(m.h) * b.v + sv.x;
       b.vy = Math.sin(m.h) * b.v + sv.y;

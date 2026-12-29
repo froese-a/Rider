@@ -27,7 +27,8 @@ Abhängigkeiten: `index.html` öffnen.
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
 `src/levels.js`, zum Beispiel `'HGL'` für Hügel, Lücke, Looping. Jeder Abschnitt passt hinter jeden.
 Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwierigkeit des Levels.
-Nach einem Sturz bleibt die Strecke gleich.
+Nach einem Sturz bleibt die Strecke gleich. Gleiche Bausteine kommen möglichst nicht kurz hintereinander.
+Nach mehreren Stürzen am selben Kontrollpunkt laufen bewegliche Teile zeitversetzt.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
 Nach einem Sturz geht es am letzten Kontrollpunkt weiter.

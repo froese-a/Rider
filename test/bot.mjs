@@ -106,16 +106,16 @@ if (what === 'level') {
     const level = LEVELS.draw(i - 1, 1000 + k * 7919 + i);
     const saves = [];
     // Schafft ein Fahrer den Weg vom Stand c bis zum nächsten Kontrollpunkt?
-    // Erst der genaue, dann bis zu 25 Versuche mit etwas anderem Timing.
+    // Erst der genaue, dann abwechselnd ungenau und genau, bis zu 25 Mal.
     const reach = (make) => {
       for (let n = 0; n < 26; n++) {
-        const s = make();
-        const r = ride(s, 'perfekt', 400 + s.t, null, s.checkNo + 1, n > 0);
+        const s = make(n);
+        const r = ride(s, 'perfekt', 400 + s.t, null, s.checkNo + 1, n % 2 === 1);
         if (!r.sim.dead && (r.sim.won || r.sim.checkNo > saves.length)) return { ...r, tries: n + 1 };
       }
       return null;
     };
-    let p = reach(() => new Sim(1, { level }));
+    let p = reach((n) => Object.assign(new Sim(1, { level }), { t: n > 4 ? Math.random() * 6 : 0 }));
     let most = p ? p.tries : 99;
     let bad = 0;
     while (p && !p.sim.won) {

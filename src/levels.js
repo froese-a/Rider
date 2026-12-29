@@ -1,6 +1,7 @@
 // 100 Level aus Abschnitten. Ein Buchstabe = ein Baustein aus sim.js:
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
-// X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
+// U Kette aus drei Halbkreisen  E kippende Schalen  Y große Schüssel
+// J Kletterkurven  M Schaukel  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
 // | Kontrollpunkt
@@ -9,33 +10,43 @@
 // hinter jeden. Bei jedem neuen Start werden Auswahl und Reihenfolge gelost.
 {
   const SECTIONS = [
-    'HZL', 'GLG', 'ZHX', 'LGZ', 'XGL', 'HGZG', 'LHL', 'ZGH',
-    'OHZ', 'LOG', 'XOH', 'OGO', 'QHL', 'ZQG', 'OQH', 'LQX',
-    'VLG', 'HVO', 'QVZ', 'XVL', 'NLH', 'ZNG', 'ONX', 'VNQ',
-    'KZL', 'OKQ', 'TLO', 'ZTQ', 'NTG', 'CLZ', 'OCX', 'QCV',
-    'PLG', 'ZPO', 'NPT', 'RLO', 'QRZ', 'VRN', 'ALZ', 'OAQ',
-    'NAC', 'WLO', 'ZWQ', 'SLG', 'QSO', 'NSZ', 'DLO', 'ZDQ',
-    'NDA', 'ILO', 'ZIQ', 'NIS', 'OZN', 'QOZ', 'INO', 'SZO', 'NZQ',
+    'HZL', 'GEZ', 'ZHX', 'LGZ', 'XEG', 'EHL', 'UGZ', 'LUH', 'EXU', 'ZUE',
+    'OHZ', 'LOE', 'XOU', 'UOG', 'QEL', 'ZQU', 'OQE', 'LYQ', 'YHO', 'XYE',
+    'UYG', 'VLE', 'HVO', 'QVU', 'XVY', 'FZE', 'UFL', 'OFG', 'YFX', 'JGE',
+    'UJO', 'XJY', 'LJF', 'NEH', 'ZNU', 'ONX', 'VNQ', 'FNJ', 'JNL', 'MUZ',
+    'EMO', 'YML', 'FMX', 'NMJ', 'TLO', 'UTE', 'ZTQ', 'NTM', 'JTF', 'CLE',
+    'OCX', 'QCU', 'YCM', 'FCJ', 'PUG', 'ZPE', 'NPT', 'JPL', 'RLO', 'QRU',
+    'VRN', 'MRY', 'ALE', 'OAQ', 'NAC', 'FAU', 'WUO', 'ZWY', 'JWL', 'SLE',
+    'QSO', 'USF', 'YSN', 'DLO', 'UDQ', 'NDA', 'MDJ', 'ILU', 'ZIY', 'FIE',
+    'OZN', 'QOZ', 'JOF', 'YEU', 'MEQ', 'SZO', 'UZJ', 'NYF', 'EFO', 'IMJ',
+    'DYE', 'RFU', 'TYA', 'WFN',
+    'FZN', 'NIZ', 'ZFO', 'NFI', 'IZF', 'ONZ', 'YNF', 'OFN', 'ZIO', 'FIU',
   ];
   // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { H: 0, G: 0, Z: 0, L: 0, X: 0, O: 2, Q: 4, V: 6, N: 8, K: 10, T: 12, C: 15, P: 18, R: 21, A: 24, W: 27, S: 30, D: 34, I: 40 };
+  const FROM = { H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
   // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
   // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
   const RISK = {
-    G: [0, 0, 0, 0.1, 0.1, 0.1, 0.12],
-    Z: [0, 0, 0, 0, 0.13, 0.38, 0.38],
-    O: [0, 0, 0, 0, 0.05, 0.28, 0.34],
-    Q: [0, 0, 0, 0.05, 0.12, 0.13, 0.15],
-    N: [0, 0, 0, 0, 0.05, 0.23, 0.3],
-    T: [0, 0, 0, 0.1, 0.1, 0.13, 0.2],
-    A: [0, 0, 0, 0, 0.06, 0.07, 0.12],
-    S: [0, 0, 0.02, 0.04, 0.06, 0.06, 0.07],
-    D: [0, 0, 0, 0, 0.03, 0.03, 0.05],
-    I: [0.16, 0.16, 0.17, 0.2, 0.32, 0.38, 0.38],
-    C: [0.02, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
+    G: [0, 0, 0.1, 0.1, 0.1, 0.1, 0.12],
+    Z: [0, 0, 0, 0.02, 0.06, 0.25, 0.25],
+    O: [0, 0, 0, 0.02, 0.08, 0.3, 0.3],
+    E: [0.04, 0.05, 0.08, 0.1, 0.12, 0.13, 0.14],
+    U: [0, 0, 0.12, 0.16, 0.2, 0.2, 0.22],
+    Y: [0, 0, 0.1, 0.2, 0.25, 0.25, 0.25],
+    J: [0, 0, 0.02, 0.04, 0.05, 0.06, 0.08],
+    M: [0, 0, 0.03, 0.06, 0.06, 0.08, 0.08],
+    F: [0.2, 0.22, 0.24, 0.3, 0.32, 0.32, 0.32],
+    Q: [0, 0, 0.12, 0.12, 0.12, 0.12, 0.12],
+    N: [0, 0, 0, 0.05, 0.12, 0.25, 0.3],
+    T: [0, 0, 0.08, 0.1, 0.17, 0.2, 0.2],
+    A: [0, 0, 0, 0, 0.04, 0.07, 0.12],
+    S: [0, 0, 0.01, 0.05, 0.06, 0.1, 0.1],
+    D: [0, 0, 0.02, 0.02, 0.03, 0.03, 0.03],
+    I: [0.2, 0.22, 0.25, 0.28, 0.33, 0.4, 0.4],
+    C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
   };
   // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
-  const BASE = { H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
+  const BASE = { E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
 
   function risk(key, d) {
     const q = RISK[key];
@@ -52,31 +63,41 @@
     return {
       name: ['Neonstadt', 'Glutschlucht', 'Kristallhöhle', 'Orbit'][Math.floor(n / 25)],
       world: Math.floor(n / 25),
-      d: 0.02 + 0.97 * t ** 0.85,
+      d: 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65), // steigt früh und wird dann flacher
       parts: 3 + Math.round(t * 4),
       sections: SECTIONS.filter((s) => [...s].every((k) => FROM[k] <= n)),
       // Weniger Kontrollpunkte gegen Ende
       keep: 1 - 0.65 * Math.max(0, 2 * t - 1),
-      target: 0.1 + 0.7 * t + 4.6 * t ** 2.4,
+      target: 0.1 + 3 * t + 3.4 * t ** 2.5,
     };
   });
 
-  // Lost eine Strecke für Level i aus: 30 Vorschläge, der passendste gewinnt.
+  // Zählt gleiche Bausteine, die weniger als sechs Plätze auseinanderliegen
+  function repeats(all) {
+    let n = 0;
+    for (let i = 1; i < all.length; i++) {
+      for (let k = Math.max(0, i - 5); k < i; k++) if (all[k] === all[i]) n += i - k < 3 ? 2 : 1;
+    }
+    return n;
+  }
+
+  // Lost eine Strecke für Level i aus: 80 Vorschläge, der passendste gewinnt.
   function draw(i, seed) {
     const l = LEVELS[i];
     let a = (seed >>> 0) % 2147483646 + 1;
     const rand = () => (a = (a * 48271) % 2147483647) / 2147483647;
     rand();
     let best = null;
-    for (let k = 0; k < 30; k++) {
+    for (let k = 0; k < 80; k++) {
       const list = [];
       while (list.length < l.parts) {
         const s = l.sections[Math.floor(rand() * l.sections.length)];
         if (l.sections.length <= l.parts || !list.includes(s)) list.push(s);
       }
-      const off = Math.abs(danger(list.join(''), l.d) - l.target);
+      // Passt die Schwierigkeit, und wiederholt sich möglichst wenig?
+      const all = list.join('');
+      const off = Math.abs(danger(all, l.d) - l.target) / l.target + 0.08 * repeats(all) + 0.6 * (list.length - new Set(list).size);
       if (!best || off < best.off) best = { off, list };
-      if (off < l.target * 0.06) break;
     }
     const checks = Math.max(2, Math.round((l.parts - 1) * l.keep));
     let track = best.list[0];
