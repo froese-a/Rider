@@ -176,6 +176,7 @@
       hiss(sfx, t, 'bandpass', 400, 0.7, 0.6, 5000);
       tone(sfx, t, 'sawtooth', 90, 0.6, 0.18, 420);
     }),
+    gem: (n) => play((t) => tone(sfx, t, 'triangle', hz(81 + [0, 2, 4, 7, 9][n % 5]), 0.18, 0.22)),
     flap: () => play((t) => hiss(sfx, t, 'bandpass', 500, 0.35, 0.2, 1700)),
     clack: () => play((t) => tone(sfx, t, 'square', 240, 0.07, 0.14, 90)),
     crack: () => play((t) => hiss(sfx, t, 'highpass', 2500, 0.15, 0.2)),

@@ -6,22 +6,23 @@
   const DEG = Math.PI / 180;
   const DT = 1 / 120;
   const WB = 1.4; // Radstand
-  const CG = 0.8; // Mittelpunkt von Motorrad und Fahrer über der Fahrbahn, Drehpunkt in der Luft
-  const HEAD = 1.35; // Höhe des Helms über der Fahrbahn
+  const CG = 0.62; // Mittelpunkt des Motorrads über der Fahrbahn, Drehpunkt in der Luft
+  const HEAD = 1.1; // Höhe des Dachs über der Fahrbahn
   const STEP = 0.25; // Punktabstand auf der Strecke
 
-  // Von Andreas erfahrene Endwerte (29.12.2026).
+  // Von Andreas erfahrene Werte, Höchsttempo danach von 25 auf 22 gesenkt.
   const DEFAULTS = {
     engine: 27, // Beschleunigung am Boden
-    vmax: 25, // Höchsttempo aus eigener Kraft
+    vmax: 22, // Höchsttempo aus eigener Kraft
     gravity: 15,
     spin: 8.5, // maximale Drehgeschwindigkeit in der Luft
     delay: 0.2, // Sekunden nach dem Absprung, bevor die Drehung beginnt
   };
   const PERFECT = 11 * DEG;
   const LAND_BOOST = 3;
-  const TURBO = 33;
-  const PLATE_DELAY = 0.45;
+  const TURBO = 29;
+  const CHASE = 0.97; // Bruchwelle auf den Platten, als Anteil am Höchsttempo
+  const FLAP_LEAD = 0.55; // Sekunden vor dem Motorrad, in denen eine Brücke aufklappt
   const FLIP_POINTS = [0, 2, 5, 10];
 
   // Kürzel, Freischaltung im Endlosmodus (Punkte), schwer = zählt für die Atempause
@@ -35,8 +36,10 @@
     lift: { key: 'A', at: 80, hard: true },
     wippe: { key: 'W', at: 100, hard: true },
     turbo: { key: 'T', at: 120, hard: false },
+    katapult: { key: 'C', at: 140, hard: true },
     gleiter: { key: 'S', at: 150, hard: true },
     wender: { key: 'D', at: 180, hard: true },
+    insel: { key: 'I', at: 220, hard: true },
   };
   const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
@@ -62,6 +65,7 @@
       this.x = x;
       this.y = y;
       this.strips = [];
+      this.gems = [];
       this.cur = null;
       this.extra = {};
       this.moved = 0;
@@ -114,6 +118,21 @@
       this.cur.loops.push([a, this.cur.pts.length - 1]);
       return this;
     }
+    // Edelsteine entlang der Flugbahn eines Sprungs mit Tempo v
+    arc(slope, v, g, n, lift = 0) {
+      const a = Math.atan(slope);
+      const vx = v * Math.cos(a);
+      const vy = v * Math.sin(a);
+      for (let i = 0; i < n; i++) {
+        const t = ((0.35 + (0.9 * i) / n) * 2 * vy) / g;
+        this.gems.push({ x: this.x + vx * t, y: this.y + CG + vy * t - (g * t * t) / 2 + lift });
+      }
+      return this;
+    }
+    row(dx, n) {
+      for (let i = 0; i < n; i++) this.gems.push({ x: this.x + dx + i * 1.8, y: this.y + 0.9 });
+      return this;
+    }
     cut() {
       const c = this.cur;
       const p = c.pts;
@@ -158,7 +177,7 @@
           c.posed = true;
           c.ang = m.rest;
         }
-        if (m.type === 'slide' || m.type === 'lift') c.posed = true;
+        if (m.type === 'slide' || m.type === 'lift' || m.type === 'kick') c.posed = true;
       }
       this.strips.push(c);
       this.cur = null;
@@ -173,16 +192,16 @@
     return (v * Math.cos(a) * (vy + Math.sqrt(vy * vy + 2 * q.gravity * drop))) / q.gravity;
   };
 
-  // Absprung auf eine lange bewegliche Plattform, danach tiefer auf festen Grund.
-  // Auch wer weit fliegt, trifft die Plattform noch.
+  // Absprung auf eine bewegliche Plattform, danach tiefer auf festen Grund.
+  // Je schwerer, desto kürzer ist sie und desto weiter bewegt sie sich.
   function platform(p, r, d, q, mv, amp) {
     const h = 2.2 + r() * 0.6;
-    p.flat(16).ramp(h * 3.6, h).cut();
+    p.flat(16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.93, q.gravity, 3).cut();
     const drop = 2.2 + amp;
     const far = reach(q, 0.55, drop);
-    const g = far * 0.5;
-    p.move(g, -drop).set({ slab: true, mv }).flat(far * 1.12 - g).cut();
-    p.move(5 + d * 2, -2 - amp).runout(10, 2).flat(26).cut();
+    const g = far * (0.5 + 0.08 * d);
+    p.move(g, -drop).set({ slab: true, mv }).flat(far * (1.12 - 0.12 * d) - g).cut();
+    p.move(5 + d * 4, -2 - amp).runout(10, 2).flat(24).cut();
   }
 
   const PIECES = {
@@ -195,19 +214,19 @@
       const h = 2.6 + r() * 1.4;
       const k = 2.9 + r() * 0.5;
       const drop = 3 + r() * 2 + r() * d * 8;
-      p.flat(4).ramp(h * k, h).cut();
+      p.flat(4).ramp(h * k, h).arc(2 / k, q.vmax * 0.95, q.gravity, 3, 0.4).cut();
       p.move(0, -drop).runout(10, 2).flat(reach(q, 2 / k, drop) * 0.85 - 10).cut();
     },
     luecke(p, r, d, q) {
       const h = 2 + r() * 0.6;
-      const w = 12 + r() * 5 + d * 5;
+      const w = 12 + r() * 4 + d * 5;
       const drop = 1 + r() * 2;
-      p.flat(16).ramp(h * 3.6, h).cut();
+      p.flat(16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
       p.move(w, -drop).runout(10, 2);
       p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
     looping(p, r, d) {
-      p.flat(20).loop(4.4 + r() * 1.2, 4);
+      p.flat(20).row(-9, 3).loop(4.4 + r() * 1.2, 4);
       if (r() < d) p.flat(9).loop(4 + r(), 4);
       p.flat(12).cut();
     },
@@ -217,22 +236,42 @@
       p.flat(12).cut();
       for (let i = 0; i < n; i++) {
         const from = i % 2 ? 2.5 : -2.5;
-        p.set({ slab: true, mv: { type: 'flap', from, pivot: 0, dist: 24, dur: 0.45 } });
+        p.set({ slab: true, mv: { type: 'flap', from, pivot: 0, dur: 0.32 } });
         p.flat(8).cut();
       }
       p.flat(16).cut();
     },
     platte(p, r, d) {
-      const n = 4 + Math.round(r() + d * 2);
-      p.flat(8).cut();
-      for (let i = 0; i < n; i++) p.set({ slab: true, plate: true }).flat(6.5).cut();
+      // Nur mit Vollgas: Die Platten brechen direkt hinter dem Motorrad weg.
+      const n = 8 + Math.round(r() * 2 + d * 6);
+      p.set({ mark: 'fast' }).flat(24).cut();
+      p.row(4, 3 + Math.round(d * 3));
+      for (let i = 0; i < n; i++) p.set({ slab: true, plate: true }).flat(3.25).cut();
       p.flat(16).cut();
+    },
+    katapult(p, r, d, q) {
+      // Schleudert das Motorrad in eine langsame Drehung. Wer nichts tut,
+      // landet auf dem Dach, wer hält, vollendet den Salto.
+      p.flat(16).cut();
+      p.set({ slab: true, mv: { type: 'kick', pivot: 0, vy: 13, spin: 1.9 } }).flat(5).cut();
+      p.arc(0.8, 21, q.gravity, 4);
+      p.move(12 + d * 3, -3).runout(10, 2).flat(24).cut();
+    },
+    insel(p, r, d, q) {
+      // Mit Vollgas fliegt man über die Insel hinweg. Vorher Gas wegnehmen.
+      const h = 2.4;
+      const near = reach(q, 0.55, 2.5, q.vmax - 1);
+      const land = reach(q, 0.55, 6.5, q.vmax - 0.5) + 6.5;
+      p.set({ mark: 'slow' }).flat(24).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.74, q.gravity, 3).cut();
+      const len = near * (0.44 - d * 0.04);
+      p.move(near * 0.42, -2.5).flat(len - 6).ramp(6, 1.8).cut();
+      p.move(land - near * 0.42 - len, -5.8).runout(10, 2).flat(18).cut();
     },
     klapprampe(p, r, d, q) {
       const h = 3 + r();
       const w = 13 + r() * 4 + d * 4;
       p.flat(16).cut();
-      p.set({ slab: true, mv: { type: 'flap', from: -1.7, pivot: 0, dist: 26, dur: 0.5 } });
+      p.set({ slab: true, mv: { type: 'flap', from: -1.7, pivot: 0, dur: 0.34 } });
       p.ramp(h * 3.2, h).cut();
       p.move(w, -2).runout(10, 2).flat(reach(q, 0.62, 2) * 0.85 - w - 10).cut();
     },
@@ -243,7 +282,7 @@
       platform(p, r, d, q, { type: 'slide', amp: 2.5 + d, w: 1.3 + r() * 0.6, ph: r() * TAU }, 0);
     },
     wender(p, r, d, q) {
-      platform(p, r, d, q, { type: 'flap', from: Math.PI, pivot: 0.5, dist: 46, dur: 0.75 }, 0);
+      platform(p, r, d, q, { type: 'flap', from: Math.PI * 0.97, pivot: 0.5, dur: 0.42, lead: 0.72 }, 0);
     },
     wippe(p, r, d, q) {
       const L = 8;
@@ -277,6 +316,9 @@
       this.rand = rng(this.level ? this.level.seed : seed);
       this.strips = [];
       this.pieces = [];
+      this.gems = [];
+      this.gemLow = 0;
+      this.gemsGot = 0;
       this.seen = {};
       this.hardRow = 0;
       this.penX = -22;
@@ -295,7 +337,7 @@
       this.b = {
         ground: true, strip: 0, s: 22, v: 0, tilt: 0, tiltV: 0,
         x: 0, y: 0, cx: 0, cy: 0, a: 0, vx: 0, vy: 0, w: 0,
-        rot: 0, air: 0, grace: 0, graceStrip: -1, fromLoop: false,
+        rot: 0, air: 0, grace: 0, graceStrip: -1, fromLoop: false, free: false,
       };
       this.add('start');
       if (this.level) {
@@ -312,6 +354,7 @@
       const c = Object.assign(Object.create(Sim.prototype), this);
       c.b = { ...this.b };
       c.strips = this.strips.map((s, i) => (i < this.low ? s : { ...s }));
+      c.gems = this.gems.map((q, i) => (i < this.gemLow ? q : { ...q }));
       c.events = [];
       c.extend = () => {};
       return c;
@@ -322,6 +365,7 @@
       const d = this.level ? this.level.d : clamp(this.score / 400, 0, 1);
       PIECES[type](pen, this.rand, d, this.tune);
       this.strips.push(...pen.strips);
+      this.gems.push(...pen.gems.sort((a, b) => a.x - b.x));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
       this.penY = pen.y;
@@ -455,20 +499,25 @@
           if (m.type === 'lift') [st.dy, st.vy] = [o, v];
           else [st.dx, st.vx] = [o, v];
         } else if (m.type === 'flap') {
-          if (st.mt < 0 && b.cx > st.x0 - m.dist) {
+          const speed = b.ground ? b.v : b.vx;
+          if (st.mt < 0 && st.x0 - b.cx < Math.max(6, speed * (m.lead || FLAP_LEAD))) {
             st.mt = 0;
             this.emit('flap', { x: st.px, y: st.py });
           }
           if (st.mt >= 0 && st.off) {
             st.mt += DT;
             const u = Math.min(1, st.mt / m.dur);
-            st.ang = m.from * (1 - u * u * (3 - 2 * u));
+            st.ang = m.from * (1 - u * u);
             if (u === 1) {
               st.off = st.posed = false;
               st.ang = 0;
               this.emit('clack', { x: (st.x0 + st.x1) / 2, y: st.py });
             }
           }
+        } else if (m.type === 'kick') {
+          if (st.mt < 0) continue;
+          st.mt += DT;
+          st.ang = st.mt < 0.12 ? (st.mt / 0.12) * 0.95 : 0.95 * Math.exp(-(st.mt - 0.12) * 1.5);
         } else if (m.type === 'see') {
           const on = b.ground && this.strips[b.strip] === st;
           const acc = on ? -(b.x - st.px) * 0.5 : (m.rest - st.ang) * 14;
@@ -482,10 +531,19 @@
       }
     }
 
+    // Startet die Bruchwelle beim ersten Kontakt; sie läuft der Reihe nach durch.
+    crumble(j) {
+      const from = this.strips[j];
+      const pace = from.len / (this.tune.vmax * CHASE);
+      for (let i = j; this.strips[i] && this.strips[i].plate; i++) {
+        this.strips[i].touched = this.t + (i - j + 1) * pace + 0.02;
+      }
+      for (let i = j - 1; i >= 0 && this.strips[i].plate; i--) this.strips[i].touched = this.t + (j - i) * 0.05;
+      this.emit('crack', {});
+    }
+
     movePlate(st) {
-      if (st.touched < 0) return;
-      st.touched += DT;
-      if (st.touched <= PLATE_DELAY) return;
+      if (st.touched < 0 || this.t < st.touched) return;
       if (!st.gone) {
         st.gone = st.posed = true;
         st.px = st.x1;
@@ -498,6 +556,19 @@
       st.ang += st.va * DT;
     }
 
+    collect() {
+      const b = this.b;
+      while (this.gems[this.gemLow] && this.gems[this.gemLow].x < b.cx - 8) this.gemLow++;
+      for (let i = this.gemLow; i < this.gems.length; i++) {
+        const q = this.gems[i];
+        if (q.x > b.cx + 3) break;
+        if (q.got || (q.x - b.cx) ** 2 + (q.y - b.cy) ** 2 > 2.6) continue;
+        q.got = true;
+        this.gemsGot++;
+        this.emit('gem', { x: q.x, y: q.y });
+      }
+    }
+
     step(hold) {
       if (this.dead) return;
       this.t += DT;
@@ -506,6 +577,7 @@
       if (b.ground) this.stepGround(hold);
       else this.stepAir(hold);
       if (this.dead || this.won) return;
+      this.collect();
       while (this.pieces[this.nextPiece] && b.x > this.pieces[this.nextPiece].x1) {
         this.nextPiece++;
         this.score += 1;
@@ -534,6 +606,7 @@
       b.graceStrip = b.strip;
       b.fromLoop = m.loop;
       b.tilt = b.tiltV = 0;
+      b.free = false;
       this.emit('jump', {});
     }
 
@@ -557,9 +630,17 @@
         if (b.v < TURBO - 2) this.emit('boost', {});
         b.v = Math.max(b.v, TURBO);
       }
-      if (st.plate && st.touched < 0) {
-        st.touched = 0;
-        this.emit('crack', {});
+      if (st.plate && st.touched < 0) this.crumble(b.strip);
+      if (st.mv && st.mv.type === 'kick' && st.mt < 0 && b.s > st.len * 0.5) {
+        this.takeoff(true);
+        st.mt = 0;
+        st.off = true;
+        b.vx = Math.max(9, b.vx * 0.8);
+        b.vy = st.mv.vy;
+        b.w = st.mv.spin;
+        b.free = true;
+        this.emit('kick', {});
+        return;
       }
       if (st.gone) {
         this.takeoff(true);
@@ -681,10 +762,11 @@
       const floor = this.below(b.cx, b.cy);
       if (hold && b.air < delay) {
         // Erst abheben lassen, dann drehen.
-        b.w -= b.w * 12 * DT;
+        if (!b.free) b.w -= b.w * 12 * DT;
       } else if (hold) {
+        b.free = false;
         b.w = Math.min(spin, b.w + spin * 2.4 * DT);
-      } else {
+      } else if (!b.free) {
         b.w -= b.w * 5 * DT;
         // Sanfter Ausgleich zur Fahrbahn, nur bei leichter Schräglage.
         const off = wrap((floor ? floor.h : 0) - b.a);

@@ -2,6 +2,7 @@
 {
   const { Sim, DT, WB, CG, TAU, clamp } = globalThis.RiderSim;
   const { WORLDS, backdrop, alpha, canvas: makeCanvas } = globalThis.RiderArt;
+  const { BIKES, TRAILS, paint, trail: paintTrail } = globalThis.RiderBikes;
   const LEVELS = globalThis.RiderLevels;
   const audio = globalThis.RiderAudio;
   const $ = (id) => document.getElementById(id);
@@ -28,6 +29,8 @@
   const prog = load('levels', {}); // { Levelnummer ab 0: [Ziel, Flips, perfekt] }
   let best = load('best', 0);
   let hintStep = load('hints', 0);
+  const garage = { gems: 0, bikes: [0], trails: [0], bike: 0, trail: 0, ...load('garage', {}) };
+  const STAR_GEMS = 15; // Edelsteine für jeden neuen Stern
   const open = (i) => i === 0 || opts.all || !!prog[i - 1]?.[0];
   const firstOpen = () => {
     const i = LEVELS.findIndex((_, n) => !prog[n]?.[0]);
@@ -106,9 +109,18 @@
     $('mLevel').querySelector('b').textContent = 'Level ' + (sel.i + 1);
     $('mLevel').querySelector('span').textContent = LEVELS[sel.i].name;
     $('mEndless').querySelector('span').textContent = best ? 'Rekord ' + best : 'So weit du kommst';
+    showGems();
     $('mLevel').setAttribute('aria-pressed', sel.mode === 'level');
     $('mEndless').setAttribute('aria-pressed', sel.mode === 'endless');
     save('sel', sel);
+  }
+  const showGems = () => { for (const e of document.querySelectorAll('.gems b')) e.textContent = garage.gems; };
+  function earn(extra) {
+    const n = sim.gemsGot + extra;
+    garage.gems += n;
+    save('garage', garage);
+    showGems();
+    $('got').innerHTML = n ? GEM + `<b>+${n}</b>` : '';
   }
   function start() {
     if (mode !== 'home') fresh();
@@ -259,7 +271,17 @@
       $('best').textContent = note;
       $('tap').textContent = 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
+      earn(0);
       setMode('over');
+    } else if (e.type === 'gem') {
+      audio.gem(sim.gemsGot);
+      burst(e.x, e.y, 9, 8, '#bff6ff', { life: 0.4 });
+      rings.push({ x: e.x, y: e.y, t: 0.15, r: 1.8, color: '#bff6ff' });
+    } else if (e.type === 'kick') {
+      audio.boost();
+      shake = Math.max(shake, opts.calm ? 0 : 0.4);
+      burst(b.x, b.y, 36, 17, pal.b, { dir: Math.PI / 2, arc: 1.6 });
+      rings.push({ x: b.x, y: b.y, t: 0, r: 5, color: pal.b });
     } else if (e.type === 'won') win();
     if (sel.mode === 'endless') {
       const w = Math.floor(sim.score / COLOR_EVERY) % WORLDS.length;
@@ -267,12 +289,14 @@
     }
     $('score').textContent = sim.score;
   }
-  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.200 4.900 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.400l7-.8z"/></svg>';
+  const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg>';
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.2 4.9 1.4 7.1L12 17.9 5.8 21.4l1.4-7.1L2 9.4l7-.8z"/></svg>';
   function win() {
     const l = sim.level;
     const got = [true, sim.flipsTotal >= l.flips, sim.perfects >= l.perfect];
     const old = prog[sel.i] || [];
     prog[sel.i] = got.map((g, n) => g || !!old[n]);
+    earn(got.filter((g, n) => g && !old[n]).length * STAR_GEMS);
     save('levels', prog);
     endAt = performance.now();
     const text = ['Ziel erreicht', `${sim.flipsTotal} von ${l.flips} Flips`, `${sim.perfects} von ${l.perfect} perfekt`];
@@ -475,12 +499,13 @@
     const nx = Math.sin(st.ang) * t;
     const ny = -Math.cos(st.ang) * t;
     let a = 1;
-    if (st.off) a = st.mt < 0 ? 0.55 : 0.85;
+    if (st.off && st.mt < 0) a = 0.8;
     if (st.gone) a = clamp(1 + st.dy / 22, 0, 1);
     if (!a) return;
-    const jit = st.touched >= 0 && !st.gone && !opts.calm ? (Math.random() - 0.5) * 0.12 : 0;
+    const soon = st.touched >= 0 && st.touched - sim.t < 0.3;
+    const jit = soon && !st.gone && !opts.calm ? (Math.random() - 0.5) * 0.12 : 0;
     if (jit) for (const q of p) q.y += jit;
-    const color = st.plate && st.touched >= 0 ? pal.b : pal.a;
+    const color = soon ? pal.b : pal.a;
     e2.globalAlpha = a;
     e2.beginPath();
     trace(e2, p, 0, n);
@@ -519,7 +544,19 @@
     const m = st.mv;
     if (m) {
       // Antrieb sichtbar machen: Gelenk oder Schubdüsen
-      if (m.type === 'flap' || m.type === 'see') {
+      if (m.type === 'kick') {
+        const q = p[Math.round(n * 0.55)];
+        for (let k = 0; k < 3; k++) {
+          const y = Y(q.y + 1 + k * 0.75 + ((clock * 2) % 1) * 0.5);
+          e2.beginPath();
+          e2.moveTo(X(q.x) - 0.6 * S, y + 0.45 * S);
+          e2.lineTo(X(q.x), y);
+          e2.lineTo(X(q.x) + 0.6 * S, y + 0.45 * S);
+          e2.strokeStyle = alpha(pal.b, 0.9 - k * 0.25);
+          e2.lineWidth = lw;
+          e2.stroke();
+        }
+      } else if (m.type === 'flap' || m.type === 'see') {
         const q = sim.world(st, st.px, st.py);
         const y = m.type === 'see' ? q.y - 0.9 : q.y;
         if (m.type === 'see') {
@@ -620,6 +657,21 @@
       e2.stroke();
     }
     neon(p, 0, n, pal.a, lw);
+    if (st.mark) {
+      // Pfeile auf der Fahrbahn: ‹ Gas wegnehmen, › Vollgas
+      const d = st.mark === 'fast' ? 1 : -1;
+      for (let k = 0; k < 7; k++) {
+        const x = X(p[0].x + 5 + k * 2.6 + (d > 0 ? (clock * 5) % 2.6 : 0));
+        const y = Y(p[0].y + 0.75);
+        e2.beginPath();
+        e2.moveTo(x - 0.3 * S * d, y - 0.45 * S);
+        e2.lineTo(x + 0.25 * S * d, y);
+        e2.lineTo(x - 0.3 * S * d, y + 0.45 * S);
+        e2.strokeStyle = alpha(pal.b, d > 0 ? 0.75 : 0.45 + 0.4 * Math.sin(clock * 12));
+        e2.lineWidth = lw * 0.9;
+        e2.stroke();
+      }
+    }
     if (wave) {
       const r = wave.t * 46;
       e2.beginPath();
@@ -660,100 +712,70 @@
     }
   }
 
-  // ---- Motorrad, eigener Entwurf: flacher Keil mit geducktem Fahrer ----
-  function shape(g, fill, pts) {
-    g.beginPath();
-    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.closePath();
-    g.fillStyle = fill;
-    g.fill();
-  }
   function drawBike(g, x, y, a) {
     g.save();
     g.translate(X(x), Y(y));
     g.scale(S, -S);
     g.rotate(a);
-    const q = squash;
-    g.lineCap = g.lineJoin = 'round';
-    // Scheinwerfer
-    const f = g.createLinearGradient(0.9, 0, 7, 0);
-    f.addColorStop(0, 'rgba(255,255,255,.3)');
-    f.addColorStop(1, 'rgba(255,255,255,0)');
-    if (g === e2) shape(g, f, [[0.98, 0.86 + q], [7, 1.7], [7, 0.1], [0.98, 0.76 + q]]);
-    // Räder
-    for (const wx of [-WB / 2, WB / 2]) {
-      g.save();
-      g.translate(wx, 0.37);
+    if (g === e2) {
+      // Scheinwerfer
+      const f = g.createLinearGradient(1.1, 0, 7, 0);
+      f.addColorStop(0, 'rgba(255,255,255,.28)');
+      f.addColorStop(1, 'rgba(255,255,255,0)');
       g.beginPath();
-      g.arc(0, 0, 0.34, 0, TAU);
-      g.fillStyle = '#05050c';
+      g.moveTo(1.1, 0.72);
+      g.lineTo(7, 1.6);
+      g.lineTo(7, 0.05);
+      g.lineTo(1.1, 0.62);
+      g.fillStyle = f;
       g.fill();
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 0.1;
-      g.stroke();
-      g.rotate(wheel);
-      g.beginPath();
-      for (let i = 0; i < 3; i++) {
-        g.moveTo(0, 0);
-        g.lineTo(Math.cos((i * TAU) / 3) * 0.27, Math.sin((i * TAU) / 3) * 0.27);
-      }
-      g.strokeStyle = pal.a;
-      g.lineWidth = 0.06;
-      g.stroke();
-      g.restore();
     }
-    g.strokeStyle = '#8f93b5';
-    g.lineWidth = 0.09;
-    g.beginPath();
-    g.moveTo(-0.7, 0.37);
-    g.lineTo(-0.1, 0.56 + q);
-    g.moveTo(0.7, 0.37);
-    g.lineTo(0.5, 0.92 + q);
-    g.stroke();
-    // Motorblock und Verkleidung
-    shape(g, '#0a0b18', [[-0.36, 0.34 + q], [0.3, 0.34 + q], [0.42, 0.72 + q], [-0.42, 0.74 + q]]);
-    shape(g, pal.b, [[-1.12, 1.1 + q], [-0.46, 0.76 + q], [-0.1, 0.62 + q], [0.42, 0.52 + q], [1, 0.8 + q], [0.78, 1.02 + q], [0.42, 1.12 + q], [0.05, 0.96 + q], [-0.4, 0.94 + q]]);
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 0.055;
-    g.beginPath();
-    g.moveTo(-1.12, 1.1 + q);
-    g.lineTo(-0.42, 0.86 + q);
-    g.lineTo(0.02, 0.78 + q);
-    g.lineTo(0.5, 0.72 + q);
-    g.lineTo(0.98, 0.8 + q);
-    g.stroke();
-    // Fahrer
-    const l = sim.b.ground ? 0 : hold && mode === 'ride' ? -0.12 : 0.05;
-    g.strokeStyle = '#141733';
-    g.lineWidth = 0.2;
-    g.beginPath();
-    g.moveTo(-0.34, 1 + q);
-    g.lineTo(0.06, 0.86 + q);
-    g.lineTo(-0.14, 0.52 + q);
-    g.stroke();
-    g.lineWidth = 0.27;
-    g.beginPath();
-    g.moveTo(-0.36, 1.08 + q);
-    g.lineTo(0.1 + l, 1.36 + q);
-    g.stroke();
-    g.lineWidth = 0.13;
-    g.beginPath();
-    g.moveTo(0.1 + l, 1.34 + q);
-    g.lineTo(0.3 + l * 0.5, 1.08 + q);
-    g.lineTo(0.56, 1.1 + q);
-    g.stroke();
-    g.strokeStyle = pal.a;
-    g.lineWidth = 0.05;
-    g.beginPath();
-    g.moveTo(-0.46, 1.16 + q);
-    g.lineTo(0.02 + l, 1.48 + q);
-    g.stroke();
-    g.beginPath();
-    g.arc(0.24 + l, 1.56 + q, 0.19, 0, TAU);
-    g.fillStyle = '#f5f6ff';
-    g.fill();
-    shape(g, pal.a, [[0.27 + l, 1.64 + q], [0.43 + l, 1.6 + q], [0.42 + l, 1.48 + q], [0.29 + l, 1.5 + q]]);
+    paint(g, garage.bike, wheel, squash);
     g.restore();
+  }
+  function drawGems(left, right) {
+    for (let i = Math.max(0, sim.gemLow - 6); i < sim.gems.length; i++) {
+      const q = sim.gems[i];
+      if (q.x > right) break;
+      if (q.got || q.x < left) continue;
+      const x = X(q.x);
+      const y = Y(q.y + Math.sin(clock * 3 + q.x) * 0.12);
+      const w = 0.42 * S * (0.55 + 0.45 * Math.abs(Math.cos(clock * 2.4 + q.x)));
+      const h = 0.5 * S;
+      e2.beginPath();
+      e2.moveTo(x - w * 0.55, y - h);
+      e2.lineTo(x + w * 0.55, y - h);
+      e2.lineTo(x + w, y - h * 0.35);
+      e2.lineTo(x, y + h);
+      e2.lineTo(x - w, y - h * 0.35);
+      e2.closePath();
+      e2.fillStyle = 'rgba(150,240,255,.55)';
+      e2.fill();
+      e2.strokeStyle = '#ffffff';
+      e2.lineWidth = Math.max(1.4, 0.07 * S);
+      e2.lineJoin = 'round';
+      e2.stroke();
+    }
+  }
+  // Schilder vor Stellen, die eine andere Fahrweise verlangen
+  const SIGNS = { insel: 'Gas weg', platte: 'Vollgas', katapult: 'Salto drehen' };
+  function drawSigns(left, right) {
+    M.textAlign = 'center';
+    M.font = `italic 800 ${Math.max(15, 0.95 * S)}px Saira, "Avenir Next", sans-serif`;
+    for (const p of sim.pieces) {
+      if (!SIGNS[p.type] || p.x0 + 14 < left || p.x0 + 8 > right) continue;
+      const st = sim.strips.find((q) => q.x0 >= p.x0 - 0.01);
+      const x = X(p.x0 + 11);
+      const y = Y(st.pts[0].y + 4.2);
+      M.fillStyle = 'rgba(4,4,15,.75)';
+      const w = M.measureText(SIGNS[p.type]).width / 2 + 12;
+      M.fillRect(x - w, y - S, w * 2, 1.45 * S);
+      M.strokeStyle = pal.b;
+      M.lineWidth = 2;
+      M.strokeRect(x - w, y - S, w * 2, 1.45 * S);
+      M.fillStyle = '#ffffff';
+      M.fillText(SIGNS[p.type], x, y + 0.05 * S);
+    }
   }
 
   function draw(u) {
@@ -785,18 +807,11 @@
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);
 
-    // Leuchtspur
-    e2.lineCap = 'round';
+    drawGems(left, right);
     const hot = sim.mult > 2 || boosting ? pal.b : pal.a;
-    for (let i = 3; i < trail.length; i += 3) {
-      const k = i / trail.length;
-      e2.beginPath();
-      e2.moveTo(X(trail[i - 3].x), Y(trail[i - 3].y));
-      e2.lineTo(X(trail[i].x), Y(trail[i].y));
-      e2.strokeStyle = alpha(hot, k * 0.75);
-      e2.lineWidth = k * (0.22 + sim.mult * 0.05) * S;
-      e2.stroke();
-    }
+    const line = [];
+    for (let i = 0; i < trail.length; i += 3) line.push([X(trail[i].x), Y(trail[i].y)]);
+    paintTrail(e2, garage.trail, line, (0.24 + sim.mult * 0.05) * S, hot, hot === pal.a ? pal.b : pal.a, clock);
     const t = clamp(u, 0, 1);
     const m = (k) => prev[k] + (b[k] - prev[k]) * t;
     const pose = [m('x'), m('y'), Math.abs(b.a - prev.a) > 1 ? b.a : m('a')];
@@ -835,6 +850,7 @@
     // Noch einmal scharf über den Lichtschein, sonst überstrahlt es.
     if (!sim.dead) drawBike(M, ...pose);
 
+    drawSigns(left, right);
     M.textAlign = 'center';
     M.lineJoin = 'round';
     for (const f of floats) {
@@ -894,10 +910,97 @@
   $('again').addEventListener('click', () => { audio.unlock(); start(); });
   $('menu').addEventListener('click', home);
 
+  // ---- Garage ----
+  let tab = 'bikes';
+  let pick = 0;
+  const goods = () => (tab === 'bikes' ? BIKES : TRAILS);
+  const active = () => (tab === 'bikes' ? 'bike' : 'trail');
+  function stage(c, bike, tr, big) {
+    const r = Math.min(2, devicePixelRatio || 1);
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (!w) return;
+    c.width = w * r;
+    c.height = h * r;
+    const g = c.getContext('2d');
+    g.scale(r, r);
+    const s = big ? Math.min(w / 5.4, h / 2.1) : tab === 'bikes' ? w / 3.3 : w / 4.6;
+    const x = big ? w * 0.56 : tab === 'bikes' ? w / 2 : w * 0.68;
+    const y = big ? h * 0.8 : h * (tab === 'bikes' ? 0.8 : 0.72);
+    if (tab === 'trails' || big) {
+      const line = [];
+      for (let i = 0; i <= 30; i++) line.push([(i / 30) * (x - 0.9 * s), y - 0.55 * s + (big ? Math.sin(i / 5 + clock * 3) * 2 : 0)]);
+      paintTrail(g, tr, line, 0.3 * s, WORLDS[0].a, WORLDS[0].b, clock);
+    }
+    if (big) {
+      g.fillStyle = WORLDS[0].a;
+      g.fillRect(0, y, w, 4);
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, y + 1, w, 1.5);
+    }
+    g.translate(x, y);
+    g.scale(s, -s);
+    if (big) g.shadowColor = BIKES[bike].color;
+    if (big) g.shadowBlur = 18 * r;
+    paint(g, bike, big ? -clock * 9 : 0.3, 0);
+  }
+  function showGarage() {
+    const own = garage[tab];
+    const item = goods()[pick];
+    for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    $('shop').innerHTML = goods().map((q, i) => `<button type="button" data-i="${i}" aria-pressed="${i === pick}"><canvas></canvas><span>${q.name}</span><small>` +
+      (garage[active()] === i ? 'Aktiv' : own.includes(i) ? 'Gekauft' : GEM + q.price) + '</small></button>').join('');
+    document.querySelectorAll('#shop canvas').forEach((c, i) => stage(c, tab === 'bikes' ? i : garage.bike, tab === 'trails' ? i : 0, false));
+    const buy = $('buy');
+    const have = own.includes(pick);
+    buy.disabled = have ? garage[active()] === pick : garage.gems < item.price;
+    buy.innerHTML = have ? (garage[active()] === pick ? 'Ausgewählt' : 'Auswählen')
+      : garage.gems < item.price ? `Es fehlen noch ${item.price - garage.gems} ${GEM}` : `Kaufen für ${item.price} ${GEM}`;
+    showGems();
+  }
+  function spin() {
+    if (!$('dGarage').open) return;
+    stage($('show'), tab === 'bikes' ? pick : garage.bike, tab === 'trails' ? pick : garage.trail, true);
+    requestAnimationFrame(spin);
+  }
+  for (const b of document.querySelectorAll('.garage')) {
+    b.addEventListener('click', () => {
+      pick = garage[active()];
+      $('dGarage').showModal();
+      showGarage();
+      spin();
+    });
+  }
+  for (const b of document.querySelectorAll('[data-tab]')) {
+    b.addEventListener('click', () => {
+      tab = b.dataset.tab;
+      pick = garage[active()];
+      showGarage();
+    });
+  }
+  $('shop').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    pick = +b.dataset.i;
+    showGarage();
+  });
+  $('buy').addEventListener('click', () => {
+    audio.unlock();
+    if (!garage[tab].includes(pick)) {
+      if (garage.gems < goods()[pick].price) return;
+      garage.gems -= goods()[pick].price;
+      garage[tab].push(pick);
+      audio.star(2);
+    }
+    garage[active()] = pick;
+    save('garage', garage);
+    showGarage();
+  });
+
   audio.set({ on: opts.sound });
   resize();
   home();
   requestAnimationFrame(frame);
   // Zugriff für den Browser-Test
-  globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, choose, start };
+  globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, choose, start, garage, showGems };
 }

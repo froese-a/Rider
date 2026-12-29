@@ -7,7 +7,7 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
 }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 h1, h2, #score, #mult, .main { font-weight: 800; font-style: italic; }
 #hud, #hint, section { position: fixed; left: 0; right: 0; pointer-events: none; text-align: center; }
@@ -68,6 +68,23 @@ dialog h3 { margin: 16px 0 8px; font-size: 19px; color: var(--c); }
 .grid svg.on { fill: #ffd84a; stroke: #ffd84a; }
 dialog label { display: flex; justify-content: space-between; align-items: center; min-height: 56px; border-top: 1px solid rgb(255 255 255 / .14); }
 dialog input { width: 28px; height: 28px; accent-color: var(--a); }
+.gem { width: 20px; height: 20px; fill: rgb(150 240 255 / .4); stroke: #d8fbff; stroke-width: 1.6; stroke-linejoin: round; vertical-align: -4px; }
+.gems { font-size: 20px; }
+#home .gems { align-self: flex-end; margin-bottom: 8px; padding: 4px 12px; background: rgb(8 10 24 / .8); border-radius: 4px 14px; }
+.gems b, #got b { margin-left: 6px; }
+#got { font-size: 22px; margin-top: 8px; text-shadow: 0 2px 8px #000; }
+#home .row button, #end .row button { padding: 8px 4px; font-size: 15px; }
+#show { display: block; width: 100%; height: 170px; border-radius: 4px 20px; background: radial-gradient(ellipse at 56% 60%, #2b1a6b, #0a0b1e 75%); }
+#buy { width: 100%; min-height: 56px; font-size: 21px; margin: 12px 0; }
+#buy:disabled { background: #2a2e52; color: #d5d8ee; box-shadow: none; }
+#buy .gem { stroke: currentColor; }
+.tabs button[aria-pressed=true], #shop button[aria-pressed=true] { border-color: var(--a); box-shadow: inset 0 0 20px -6px var(--a); }
+#shop { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+#shop button { padding: 8px 6px; font-size: 14px; line-height: 1.3; }
+#shop canvas { display: block; width: 100%; height: 58px; pointer-events: none; }
+#shop span, #shop small { display: block; }
+#shop small { color: var(--soft); font-size: 14px; font-weight: 500; }
+#shop .gem { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
 @media (max-height: 600px) {
   #score { font-size: 48px; } #hint { top: 118px; } section { padding-top: 12px; } #end { padding-top: 112px; }
   h1 { font-size: 40px; } .foot { gap: 8px; } .main { min-height: 54px; font-size: 26px; }

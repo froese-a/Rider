@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Neon-Stunt-Arcade</title>
-<meta name="claude:search" content="Motorrad-Stuntspiel mit einem Finger in leuchtender Neon-Optik, 2D-Seitenansicht. Man hält zum Gasgeben, dreht in der Luft Rückwärtssaltos und landet auf den Rädern. 16 Level in vier Welten mit Sternen und ein Endlosmodus, mit Loopings, Klappstraßen, Aufzügen, Wippen und Turbosprüngen. Arcade-Geschicklichkeitsspiel, Bike-Stunts, Endless Runner.">
+<meta name="claude:search" content="Motorrad-Stuntspiel mit einem Finger in leuchtender Neon-Optik, 2D-Seitenansicht. Man hält zum Gasgeben, dreht in der Luft Rückwärtssaltos und landet auf den Rädern. 16 Level in vier Welten mit Sternen und ein Endlosmodus, mit Loopings, Klappbrücken, Bruchplatten und Katapulten. Edelsteine schalten Bikes und Leuchtspuren frei. Arcade-Geschicklichkeitsspiel, Bike-Stunts, Endless Runner.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,700;1,800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -19,6 +19,7 @@
 <p id="hint"></p>
 
 <section id="home">
+  <p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p>
   <h1>Neon Stunt</h1>
   <div class="foot">
     <div class="modes" role="group" aria-label="Spielmodus">
@@ -27,7 +28,8 @@
     </div>
     <button id="play" class="main" type="button">Spielen</button>
     <div class="row">
-      <button class="levels" type="button">Alle Level</button>
+      <button class="levels" type="button">Level</button>
+      <button class="garage" type="button">Garage</button>
       <button class="settings" type="button">Einstellungen</button>
     </div>
   </div>
@@ -37,11 +39,12 @@
   <h2 id="why"></h2>
   <ul id="stars"></ul>
   <p id="best"></p>
+  <p id="got"></p>
   <div class="foot">
     <p id="tap"></p>
     <div class="row">
       <button id="again" type="button">Nochmal</button>
-      <button class="levels" type="button">Alle Level</button>
+      <button class="garage" type="button">Garage</button>
       <button id="menu" type="button">Start</button>
     </div>
   </div>
@@ -51,6 +54,13 @@
   <header><h2 id="lh">Level</h2><button class="close" type="button">Schließen</button></header>
   <div id="list"></div>
 </dialog>
+<dialog id="dGarage" aria-labelledby="gh">
+  <header><h2 id="gh">Garage</h2><p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p><button class="close" type="button">Schließen</button></header>
+  <canvas id="show" aria-hidden="true"></canvas>
+  <button id="buy" class="main" type="button"></button>
+  <div class="row tabs"><button data-tab="bikes" type="button">Bikes</button><button data-tab="trails" type="button">Leuchtspuren</button></div>
+  <div id="shop"></div>
+</dialog>
 <dialog id="dSettings" aria-labelledby="sh">
   <header><h2 id="sh">Einstellungen</h2><button class="close" type="button">Fertig</button></header>
   <label for="oSound">Musik und Klänge <input id="oSound" type="checkbox"></label>
@@ -59,6 +69,7 @@
 </dialog>
 <script src="src/sim.js"></script>
 <script src="src/levels.js"></script>
+<script src="src/bikes.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/game.js"></script>
