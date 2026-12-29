@@ -50,3 +50,9 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Grüne Pfeile beschleunigen.
 Rot sind Sägen und Stacheln: Berühren heißt Sturz.
+
+## Punkte und Diamanten
+
+Punkte aus jeder Fahrt sammeln sich auf einem Konto. Im Shop kosten 25 Punkte einen Diamanten (`RATE` in
+`src/game.js`). Dazu kommen Diamanten auf der Strecke und 10 für jedes erstmals geschaffte Level.
+Die Preise der Bikes und Leuchtspuren stehen in `src/bikes.js`.

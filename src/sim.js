@@ -463,6 +463,7 @@
       this.gems = [];
       this.saws = [];
       this.spikes = []; // Stachelleisten: Strecke a-b, Spitzen in Richtung n
+      this.gemCount = 0;
       this.gemLow = 0;
       this.gemsGot = 0;
       this.checks = []; // Kontrollpunkte: { x, strip }
@@ -548,7 +549,8 @@
       this.strips.push(...pen.strips);
       this.saws.push(...pen.saws);
       this.spikes.push(...pen.spikes);
-      this.gems.push(...pen.gems.sort((a, b) => a.x - b.x));
+      // Nur jeder dritte bleibt: Diamanten sollen selten sein.
+      this.gems.push(...pen.gems.sort((a, b) => a.x - b.x).filter(() => this.gemCount++ % 3 === 0));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
       this.penY = pen.y;

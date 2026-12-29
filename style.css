@@ -66,7 +66,24 @@ dialog label { display: flex; justify-content: space-between; align-items: cente
 dialog input { width: 28px; height: 28px; accent-color: var(--a); }
 .gem { width: 20px; height: 20px; fill: rgb(150 240 255 / .4); stroke: #d8fbff; stroke-width: 1.6; stroke-linejoin: round; vertical-align: -4px; }
 .gems { font-size: 20px; }
-#home .gems { align-self: flex-end; margin-bottom: 8px; padding: 4px 12px; background: rgb(8 10 24 / .8); border-radius: 4px 14px; }
+.purse { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; }
+.points { color: var(--soft); font-size: 16px; }
+.points b { color: var(--ink); font-size: 20px; }
+#home .purse { align-self: flex-end; gap: 18px; margin-bottom: 8px; padding: 4px 12px; background: rgb(8 10 24 / .8); border-radius: 4px 14px; }
+#dShop .purse { padding: 12px 14px; border-radius: 4px 16px; background: rgb(255 255 255 / .06); }
+.rate { margin: 14px 0; color: var(--soft); }
+#deals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#deals button { min-height: 84px; }
+#deals button:last-child { grid-column: 1 / -1; min-height: 66px; border-color: var(--a); }
+#deals button:disabled { opacity: .5; cursor: default; }
+#deals b, #deals span { display: block; }
+#deals b { font-size: 22px; }
+#deals .gem { margin-right: 6px; }
+#deals span { color: var(--soft); font-size: 14px; font-weight: 500; }
+#toGarage, #toShop { width: 100%; }
+#toShop { margin-bottom: 12px; }
+.settings { flex: 0 0 54px !important; }
+.settings svg { width: 24px; height: 24px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .gems b, #got b { margin-left: 6px; }
 #got { font-size: 22px; margin-top: 8px; text-shadow: 0 2px 8px #000; }
 #home .row button, #end .row button { padding: 8px 4px; font-size: 15px; }
