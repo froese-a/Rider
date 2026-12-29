@@ -33,6 +33,7 @@
     boegen: { key: 'O', at: 30, hard: true },
     saege: { key: 'Q', at: 50, hard: true },
     roehre: { key: 'V', at: 90, hard: true },
+    schacht: { key: 'N', at: 110, hard: true },
     ring: { key: 'X', at: 130, hard: true },
     looping: { key: 'L', at: 15, hard: true },
     klappe: { key: 'K', at: 25, hard: false },
@@ -72,6 +73,7 @@
       this.strips = [];
       this.gems = [];
       this.saws = [];
+      this.spikes = [];
       this.cur = null;
       this.extra = {};
       this.moved = 0;
@@ -327,11 +329,11 @@
     },
     turbo(p, r, d, q) {
       p.flat(10).cut();
-      p.set({ boost: true }).flat(9).cut();
+      p.flat(9);
       const h = 5 + r();
       const w = 26 + d * 6;
-      p.flat(7).ramp(h * 2.6, h).cut();
-      p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 28) - w - 14).cut();
+      p.flat(7).cut().set({ boost: true }).ramp(h * 2.6, h).cut();
+      p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 29) - w - 14).cut();
     },
     stufen(p, r, d) {
       // Einzelne Rampen in der Luft, jede höher als die davor.
@@ -368,7 +370,7 @@
     },
     saege(p, r, d) {
       const h = 4;
-      p.flat(16).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      p.flat(16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
       const amp = d > 0.35 ? 0.9 : 0;
       p.saw(7, -1.6 - amp, 3, amp, 2.4, r() * TAU).saw(15.5, -3.2 - amp, 3, amp, 2.4, r() * TAU);
       if (d > 0.6) p.saw(18, 17, 2.6, 1.5, 1.7, r() * TAU);
@@ -378,12 +380,37 @@
       // Steil nach oben, dann dreht sich ein Balken unter das Motorrad.
       p.flat(8).cut();
       p.set({ boost: 22 }).flat(8).cut();
-      p.flat(3).bend(7, 0, 1.4).cut();
+      p.set({ boost: 18 }).flat(3).bend(7, 0, 1.4).cut();
       for (let i = 0; i < 4; i++) p.gems.push({ x: p.x + 0.8 + i * 0.7, y: p.y + 3 + i * 2.6 });
       p.move(3, 7);
       p.set({ slab: true, mv: { type: 'flap', from: -Math.PI / 2, pivot: 0.5, dur: 0.4, air: true } });
       p.flat(17).cut();
       p.move(5, -6).runout(10, 2).flat(18).cut();
+    },
+    schacht(p, r, d, q) {
+      // Sturzflug zwischen zwei Stachelreihen. Wer bremst oder zu früh Gas
+      // wegnimmt, fällt zu steil.
+      const v = 12;
+      p.flat(12).cut();
+      p.set({ cap: v }).flat(12).cut();
+      const half = 3.3 - d * 0.6;
+      const at = (t, side) => {
+        const l = Math.hypot(v, q.gravity * t);
+        return {
+          x: p.x + v * t + (side * q.gravity * t) / l * half,
+          y: p.y + CG - (q.gravity * t * t) / 2 + (side * v) / l * half,
+        };
+      };
+      for (let t = 0.75; t < 1.6; t += 0.12) {
+        for (const side of [-1, 1]) {
+          const a = at(t, side);
+          const b = at(t + 0.1, side);
+          const l = Math.hypot(b.x - a.x, b.y - a.y);
+          p.spikes.push({ a, b, nx: (side * (b.y - a.y)) / l, ny: (-side * (b.x - a.x)) / l });
+        }
+        if (p.spikes.length % 4 === 0) p.gems.push(at(t, 0));
+      }
+      p.move(17, -26).runout(14, 4).flat(18).cut();
     },
     ring(p, r, d) {
       // Der Ring dreht sich mit und wirft das Motorrad rechts wieder heraus.
@@ -416,6 +443,7 @@
       this.pieces = [];
       this.gems = [];
       this.saws = [];
+      this.spikes = []; // Stachelleisten: Strecke a-b, Spitzen in Richtung n
       this.gemLow = 0;
       this.gemsGot = 0;
       this.checks = []; // Kontrollpunkte: { x, strip }
@@ -496,6 +524,7 @@
       if (type === 'kontrolle') this.checks.push({ x: this.penX + 9, strip: this.strips.length });
       this.strips.push(...pen.strips);
       this.saws.push(...pen.saws);
+      this.spikes.push(...pen.spikes);
       this.gems.push(...pen.gems.sort((a, b) => a.x - b.x));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
@@ -728,6 +757,16 @@
         if (Math.abs(w.x - b.cx) > 8) continue;
         if (Math.hypot(w.x - b.cx, this.sawY(w) - b.cy) < w.r + 0.45) {
           this.crash('saw');
+          return;
+        }
+      }
+      for (const s of this.spikes) {
+        if (Math.abs(s.a.x - b.cx) > 5) continue;
+        const ex = s.b.x - s.a.x;
+        const ey = s.b.y - s.a.y;
+        const u = clamp(((b.cx - s.a.x) * ex + (b.cy - s.a.y) * ey) / (ex * ex + ey * ey), 0, 1);
+        if (Math.hypot(b.cx - s.a.x - ex * u, b.cy - s.a.y - ey * u) < 1.05) {
+          this.crash('spike');
           return;
         }
       }

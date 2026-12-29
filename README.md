@@ -46,4 +46,5 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 ## Farben
 
-Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Rot sind Sägen: Berühren heißt Sturz.
+Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Grüne Pfeile beschleunigen.
+Rot sind Sägen und Stacheln: Berühren heißt Sturz.

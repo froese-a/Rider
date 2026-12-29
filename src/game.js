@@ -14,6 +14,7 @@
     gap: 'In die Tiefe gefallen',
     loop: 'Im Looping abgerissen',
     saw: 'In die Säge geraten',
+    spike: 'In die Stacheln geraten',
   };
   const FLIP_NAMES = ['', 'Flip', 'Doppelflip', 'Dreifachflip'];
   const HINTS = ['Halten gibt Gas', 'In der Luft halten: Salto rückwärts', 'Loslassen und auf den Rädern landen'];
@@ -531,6 +532,46 @@
     e2.stroke();
     neon(p, 0, n, color, lw);
   }
+  // Laufende Pfeile auf der Fahrbahn: hier wird das Motorrad schneller.
+  function drawBoost(st, lw) {
+    const p = st.pts;
+    const n = p.length - 1;
+    neon(p, 0, n, pal.a, lw);
+    const count = Math.max(4, Math.round(st.len / 2));
+    for (let k = 0; k < count; k++) {
+      const u = (k / count + (clock * 5) / st.len) % 1;
+      const q = p[Math.min(n, Math.floor(u * n))];
+      const c = Math.cos(q.h);
+      const s = Math.sin(q.h);
+      const at = (f, h) => [X(q.x + c * f - s * h), Y(q.y + s * f + c * h)];
+      e2.beginPath();
+      for (const [f, h] of [[-0.7, 0.25], [-0.1, 0.25], [0.5, 0.8], [-0.1, 1.35], [-0.7, 1.35], [-0.1, 0.8]]) e2.lineTo(...at(f, h));
+      e2.closePath();
+      e2.fillStyle = alpha(TURN, Math.min(1, Math.sin(u * Math.PI) * 2));
+      e2.fill();
+    }
+  }
+  function drawSpikes(left, right) {
+    for (const s of sim.spikes) {
+      if (s.a.x < left || s.a.x > right) continue;
+      const at = (u, h) => [X(s.a.x + (s.b.x - s.a.x) * u + s.nx * h), Y(s.a.y + (s.b.y - s.a.y) * u + s.ny * h)];
+      e2.beginPath();
+      e2.moveTo(...at(0, -0.35));
+      for (const u of [0, 0.25, 0.5, 0.75]) {
+        e2.lineTo(...at(u, 0));
+        e2.lineTo(...at(u + 0.125, 0.75));
+      }
+      e2.lineTo(...at(1, 0));
+      e2.lineTo(...at(1, -0.35));
+      e2.closePath();
+      e2.fillStyle = '#a30508';
+      e2.fill();
+      e2.strokeStyle = '#ff2014';
+      e2.lineWidth = Math.max(1.5, 0.08 * S);
+      e2.lineJoin = 'miter';
+      e2.stroke();
+    }
+  }
   function drawSaws(left, right) {
     for (const w of sim.saws) {
       if (w.x + w.r < left || w.x - w.r > right) continue;
@@ -569,6 +610,7 @@
     }
   }
   function drawSlab(st, lw) {
+    if (st.boost) return drawBoost(st, lw);
     if (st.arc) return drawArc(st, lw);
     const p = st.pts.map((q) => sim.world(st, q.x, q.y));
     const n = p.length - 1;
@@ -602,22 +644,7 @@
     }
     e2.strokeStyle = alpha(pal.b, 0.45);
     e2.stroke();
-    if (st.boost) {
-      for (let k = 0; k < 6; k++) {
-        const u = (k / 6 + clock * 1.8) % 1;
-        const i = Math.floor(u * (n - 5)) + 1;
-        const x = X(p[i].x);
-        const y = Y(p[i].y) - 0.5 * S;
-        e2.beginPath();
-        e2.moveTo(x - 0.35 * S, y - 0.4 * S);
-        e2.lineTo(x + 0.15 * S, y);
-        e2.lineTo(x - 0.35 * S, y + 0.4 * S);
-        e2.strokeStyle = alpha(pal.b, Math.sin(u * Math.PI));
-        e2.lineWidth = lw * 1.1;
-        e2.stroke();
-      }
-    }
-    neon(p, 0, n, st.boost ? pal.b : color, lw);
+    neon(p, 0, n, color, lw);
     const m = st.mv;
     if (m) {
       // Antrieb sichtbar machen: Gelenk oder Schubdüsen
@@ -924,6 +951,7 @@
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
     drawSaws(left, right);
+    drawSpikes(left, right);
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);
 
