@@ -22,7 +22,7 @@
   const LAND_BOOST = 3;
   const TURBO = 29;
   const CHASE = 0.97; // Bruchwelle auf den Platten, als Anteil am Höchsttempo
-  const FLAP_LEAD = 0.55; // Sekunden vor dem Motorrad, in denen eine Brücke aufklappt
+  const FLAP_LEAD = 1.25; // Sekunden vor dem Motorrad, in denen eine Brücke aufklappt
   const FLIP_POINTS = [0, 2, 5, 10];
 
   // Kürzel, Freischaltung im Endlosmodus (Punkte), schwer = zählt für die Atempause
@@ -195,7 +195,7 @@
         const u = m.pivot === undefined ? 0.5 : m.pivot;
         c.px = p[0].x + (e.x - p[0].x) * u;
         c.py = p[0].y + (e.y - p[0].y) * u;
-        if (m.type === 'gear') {
+        if (m.type === 'gear' || m.type === 'tip') {
           c.px = m.cx === undefined ? p[0].x : m.cx;
           c.py = m.cy === undefined ? p[0].y + m.r : m.cy;
           c.posed = true;
@@ -290,8 +290,8 @@
       const n = 4 + Math.round(r() + d * 2);
       p.flat(12).cut();
       for (let i = 0; i < n; i++) {
-        const from = i % 2 ? 2.5 : -2.5;
-        p.set({ slab: true, mv: { type: 'flap', from, pivot: 0, dur: 0.32 } });
+        const from = i % 2 ? 1.5 : -1.5;
+        p.set({ slab: true, mv: { type: 'flap', from, pivot: 0, dur: 0.9 } });
         p.flat(8).cut();
       }
       p.flat(16).cut();
@@ -326,7 +326,7 @@
       const h = 3 + r();
       const w = 13 + r() * 4 + d * 4;
       p.flat(16).cut();
-      p.set({ slab: true, mv: { type: 'flap', from: -1.7, pivot: 0, dur: 0.34 } });
+      p.set({ slab: true, mv: { type: 'flap', from: -1.3, pivot: 0, dur: 0.9 } });
       p.ramp(h * 3.2, h).cut();
       p.move(w, -2).runout(10, 2).flat(reach(q, 0.62, 2) * 0.85 - w - 10).cut();
     },
@@ -337,7 +337,7 @@
       platform(p, r, d, q, { type: 'slide', amp: 2.5 + d, w: 1.3 + r() * 0.6, ph: r() * TAU }, 0);
     },
     wender(p, r, d, q) {
-      platform(p, r, d, q, { type: 'flap', from: Math.PI * 0.97, pivot: 0.5, dur: 0.42, lead: 0.72 }, 0);
+      platform(p, r, d, q, { type: 'flap', from: Math.PI * 0.5, pivot: 0.5, dur: 1.1, lead: 1.5 }, 0);
     },
     wippe(p, r, d, q) {
       const L = 8;
@@ -406,7 +406,7 @@
       p.set({ boost: 18 }).flat(3).bend(7, 0, 1.4).cut();
       for (let i = 0; i < 4; i++) p.gems.push({ x: p.x + 0.8 + i * 0.7, y: p.y + 3 + i * 2.6 });
       p.move(3, 7);
-      p.set({ slab: true, mv: { type: 'flap', from: -Math.PI / 2, pivot: 0.5, dur: 0.4, air: true } });
+      p.set({ slab: true, mv: { type: 'flap', from: -Math.PI / 2, pivot: 0.5, dur: 1, air: true } });
       p.flat(17 - d * 5).cut();
       p.move(5, -6).runout(10, 2).flat(18).cut();
     },
@@ -487,7 +487,7 @@
         const turn = 0.75;
         // in der Endlage 0.87 am Ende; gebaut wird die Startlage
         const a = -0.95;
-        const mv = { type: 'gear', turn, soft: true, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
+        const mv = { type: 'tip', turn, lead: 14, dur: 1.9, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
         p.set({ slab: true, arc: true, cap, min: 17, mv }).bend(R, a, 0.12).cut();
         p.to(mv.cx + R * Math.sin(0.87), mv.cy - R * Math.cos(0.87));
       }
@@ -781,7 +781,7 @@
           const speed = b.ground ? b.v : b.vx;
           const ready = m.air
             ? !b.ground && b.vy < 11 && b.cx > st.x0 - 8 && b.cy > st.py - 6
-            : st.x0 - b.cx < Math.max(6, speed * (m.lead || FLAP_LEAD));
+            : st.x0 - b.cx < Math.max(16, speed * (m.lead || FLAP_LEAD));
           if (st.mt < 0 && ready) {
             st.mt = 0;
             this.emit('flap', { x: st.px, y: st.py });
@@ -789,24 +789,29 @@
           if (st.mt >= 0 && st.off) {
             st.mt += DT;
             const u = Math.min(1, st.mt / m.dur);
-            st.ang = m.from * (1 - u * u);
+            st.ang = m.from * (1 - u * u * (3 - 2 * u));
+            st.va = u < 1 ? (-m.from * 6 * u * (1 - u)) / m.dur : 0;
             if (u === 1) {
               st.off = st.posed = false;
               st.ang = 0;
               this.emit('clack', { x: (st.x0 + st.x1) / 2, y: st.py });
             }
           }
+        } else if (m.type === 'tip') {
+          // Kippt langsam in die Endlage, während das Motorrad heranfliegt
+          if (st.mt < 0 && st.x0 - b.cx < m.lead) st.mt = 0;
+          if (st.mt >= 0 && st.mt < m.dur) {
+            st.mt = Math.min(m.dur, st.mt + DT);
+            const u = st.mt / m.dur;
+            st.ang = m.turn * u * u * (3 - 2 * u);
+            st.va = (m.turn * 6 * u * (1 - u)) / m.dur;
+          }
         } else if (m.type === 'gear') {
           if (b.ground && this.strips[b.strip] === st) {
-            if (m.soft) {
-              // Fertig gedreht, bevor das Motorrad abspringt
-              const u = clamp(b.s / st.len / 0.75, 0, 1);
-              st.ang = Math.max(st.ang, m.turn * u * u * (3 - 2 * u));
-              st.va = 0;
-            } else {
-              st.va = (m.turn / st.len) * b.v;
-              st.ang = m.turn * clamp(b.s / st.len, 0, 1);
-            }
+            // Dreht sanft an und läuft danach aus
+            const u = clamp(b.s / st.len, 0, 1);
+            st.va = (m.turn / st.len) * b.v * u * (4 - 3 * u);
+            st.ang = m.turn * u * u * (2 - u);
             st.mt = 0;
           } else if (st.mt >= 0) {
             st.va *= 1 - DT;
@@ -822,7 +827,7 @@
         } else if (m.type === 'see') {
           const on = b.ground && this.strips[b.strip] === st;
           const acc = on ? -(b.x - st.px) * 0.5 : (m.rest - st.ang) * 14;
-          st.va += (acc - st.va * 3) * DT;
+          st.va += (acc - st.va * (on ? 3 : 7)) * DT;
           st.ang += st.va * DT;
           if (Math.abs(st.ang) > m.rest) {
             st.ang = Math.sign(st.ang) * m.rest;

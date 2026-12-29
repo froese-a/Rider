@@ -555,7 +555,7 @@
   }
   // Alles, was sich dreht, leuchtet grün, damit man es sofort erkennt.
   const TURN = '#12f04c';
-  const turns = (st) => !!st.mv && ['flap', 'see', 'gear', 'swing'].includes(st.mv.type);
+  const turns = (st) => !!st.mv && ['flap', 'see', 'gear', 'swing', 'tip'].includes(st.mv.type);
   function drawArc(st, lw) {
     const p = st.pts.map((q) => sim.world(st, q.x, q.y));
     const n = p.length - 1;
@@ -995,6 +995,15 @@
       if (st.x0 > right + 10) break;
       if (st.x1 > left && !(st.gone && st.dy < -30)) seen.push(st);
     }
+    // Bewegliche Teile zwischen zwei Rechenschritten zeichnen, sonst ruckeln sie
+    const lag = (clamp(u, 0, 1) - 1) * DT;
+    const held = seen.filter((st) => st.posed).map((st) => [st, st.ang, st.dx, st.dy]);
+    for (const [st] of held) {
+      st.ang += st.va * lag;
+      st.dx += st.vx * lag;
+      st.dy += st.vy * lag;
+    }
+    sim.t += lag;
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
     drawSaws(left, right);
@@ -1002,6 +1011,8 @@
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);
 
+    for (const [st, ang, dx, dy] of held) Object.assign(st, { ang, dx, dy });
+    sim.t -= lag;
     drawGems(left, right);
     const hot = sim.mult > 2 || boosting ? pal.b : pal.a;
     const line = [];

@@ -21,9 +21,10 @@
     'OZN', 'QOZ', 'JOF', 'YEU', 'MEQ', 'SZO', 'UZJ', 'NYF', 'EFO', 'IMJ',
     'DYE', 'RFU', 'TYA', 'WFN',
     'FZN', 'NIZ', 'ZFO', 'NFI', 'IZF', 'ONZ', 'YNF', 'OFN', 'ZIO', 'FIU',
+    'KUZ', 'OKE', 'YKJ', 'NKX',
   ];
   // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
+  const FROM = { H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
   // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
   // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
   const RISK = {
