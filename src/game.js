@@ -7,18 +7,15 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const REASONS = {
-    head: 'Kopfüber gelandet',
-    tail: 'Zu weit nach hinten gekippt',
-    nose: 'Zu weit nach vorn gekippt',
+    head: 'Auf dem Dach gelandet',
     gap: 'In die Lücke gefallen',
-    edge: 'Zu kurz gesprungen',
     loop: 'Im Looping abgerissen, Gas halten',
   };
   const FLIP_NAMES = ['', 'Flip', 'Doppelter Flip', 'Dreifacher Flip'];
   const HINTS = [
     'Halten gibt Gas',
     'In der Luft halten: Salto rückwärts',
-    'Loslassen und auf beiden Rädern landen',
+    'Loslassen und auf den Rädern landen',
   ];
 
   // ---- Speicher (nur Komfort, darf fehlen) ----
@@ -28,8 +25,8 @@
   const save = (k, v) => {
     try { localStorage.setItem('rider.' + k, JSON.stringify(v)); } catch { /* egal */ }
   };
-  // tune2: Startwerte vom 29.12. (Schwerkraft 6), ältere Reglerwerte gelten nicht mehr.
-  const tune = { ...DEFAULTS, allPieces: !!load('tune', {}).allPieces, ...load('tune2', {}) };
+  // Der Name wechselt mit den Startwerten, damit neue Startwerte auch ankommen.
+  const tune = { ...DEFAULTS, allPieces: !!load('tune2', {}).allPieces, ...load('tune3', {}) };
   let best = load('best', 0);
   let hintStep = load('hints', 0);
   const stats = { runs: 0, ends: 0, time: 0, waits: [] };
@@ -494,11 +491,11 @@
 
   // ---- Regler und Testwerte ----
   const SLIDERS = [
-    ['engine', 'Motorkraft', 9, 20, 0.5],
-    ['vmax', 'Höchsttempo', 11, 20, 0.5],
-    ['gravity', 'Schwerkraft', 4, 17, 0.5],
-    ['spin', 'Drehtempo', 5, 13, 0.5],
-    ['tolerance', 'Nachsicht bei Landung (Grad)', 20, 80, 5],
+    ['engine', 'Motorkraft', 9, 30, 0.5],
+    ['vmax', 'Höchsttempo', 11, 25, 0.5],
+    ['gravity', 'Schwerkraft', 4, 22, 0.5],
+    ['spin', 'Drehtempo', 3, 13, 0.5],
+    ['delay', 'Pause vor der Drehung (Sekunden)', 0, 0.6, 0.05],
   ];
   const num = (v) => String(v).replace('.', ',');
   $('sliders').innerHTML = SLIDERS.map(([k, name, a, b, st]) =>
@@ -511,7 +508,7 @@
     $('allPieces').checked = tune.allPieces;
   }
   const saveTune = () => {
-    save('tune2', tune);
+    save('tune3', tune);
     showTune();
   };
   for (const [k] of SLIDERS) $(k).addEventListener('input', () => { tune[k] = +$(k).value; saveTune(); });

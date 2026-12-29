@@ -9,15 +9,14 @@
   const CG = 0.8; // Mittelpunkt von Motorrad und Fahrer über der Fahrbahn, Drehpunkt in der Luft
   const HEAD = 1.35; // Höhe des Helms über der Fahrbahn
   const STEP = 0.25; // Punktabstand auf der Strecke
-  const SLAB = 1.2; // Kantenhöhe, an der man zerschellt
 
   // Startwerte fürs Balancing. Die Regler im Spiel überschreiben sie.
   const DEFAULTS = {
-    engine: 13, // Beschleunigung am Boden
+    engine: 20, // Beschleunigung am Boden
     vmax: 15, // Höchsttempo aus eigener Kraft
-    gravity: 6,
-    spin: 8.5, // maximale Drehgeschwindigkeit in der Luft
-    tolerance: 55, // größte Schräglage in Grad, die noch gelingt
+    gravity: 15,
+    spin: 7, // maximale Drehgeschwindigkeit in der Luft
+    delay: 0.2, // Sekunden nach dem Absprung, bevor die Drehung beginnt
     allPieces: false, // Bausteine sofort freischalten
   };
   const PERFECT = 11 * DEG;
@@ -451,14 +450,17 @@
 
     stepAir(hold) {
       const b = this.b;
-      const { gravity: g, spin, tolerance } = this.tune;
+      const { gravity: g, spin, delay } = this.tune;
       b.air += DT;
       b.grace -= DT;
       b.vy -= g * DT;
       b.cx += b.vx * DT;
       b.cy += b.vy * DT;
       const floor = this.below(b.cx, b.cy);
-      if (hold) {
+      if (hold && b.air < delay) {
+        // Erst abheben lassen, dann drehen.
+        b.w -= b.w * 12 * DT;
+      } else if (hold) {
         b.w = Math.min(spin, b.w + spin * 2.4 * DT);
       } else {
         b.w -= b.w * 5 * DT;
@@ -480,17 +482,21 @@
       const front = [b.x + (c * WB) / 2, b.y + (n * WB) / 2];
       const hit = this.touch(...rear) || this.touch(...front);
       if (hit) {
-        this.land(hit, tolerance * DEG);
+        this.land(hit);
         return;
       }
-      for (const st of this.strips) {
+      // Vor einer Wand prallt das Motorrad ab und fällt in die Lücke.
+      for (let i = 1; i < this.strips.length; i++) {
+        const st = this.strips[i];
         if (st.gone || Math.abs(st.x0 - b.x) > 3) continue;
+        if (st.joined && !this.strips[i - 1].gone) continue;
         const e = st.pts[0];
         for (const [x, y] of [front, rear]) {
           const under = e.y + st.dy - y;
-          if (x > e.x && x - b.vx * DT <= e.x && under > 0.35 && under < SLAB + 0.35) {
-            this.crash('edge');
-            return;
+          if (b.vx > 0 && x > e.x && x - b.vx * DT <= e.x && under > 0.35) {
+            b.vx *= -0.25;
+            b.cx -= x - e.x;
+            this.follow();
           }
         }
       }
@@ -503,14 +509,11 @@
       }
     }
 
-    land(hit, tol) {
+    land(hit) {
       const b = this.b;
       const diff = wrap(b.a - hit.h);
-      if (Math.abs(diff) > tol) {
-        this.crash(b.fromLoop ? 'loop' : Math.abs(diff) > 110 * DEG ? 'head' : diff > 0 ? 'tail' : 'nose');
-        b.crashTilt = diff;
-        return;
-      }
+      // Berührt ein Rad zuerst, richtet sich das Motorrad auf. Stürzen kann es
+      // nur auf dem Dach, siehe stepAir.
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
       const perfect = counts && Math.abs(diff) <= PERFECT;
@@ -522,7 +525,7 @@
       const proj = (b.x - this.at(hit.strip, hit.s).x) * Math.cos(hit.h) +
         (b.y - this.at(hit.strip, hit.s).y) * Math.sin(hit.h);
       b.s = clamp(hit.s + proj, 0, st.len);
-      b.v = along * (1 - 0.15 * Math.min(1, Math.abs(diff) / tol));
+      b.v = along * (1 - (0.25 * Math.abs(diff)) / Math.PI);
       b.tilt = diff;
       b.tiltV = clamp(b.w, -3, 3);
       b.w = 0;

@@ -10,11 +10,13 @@ Fühlt sich das Fahren gut an?
 Build-Schritt und keine Abhängigkeiten.
 
 - Am Boden halten: Gas. Loslassen: ausrollen.
-- In der Luft halten: rückwärts drehen. Loslassen: Drehung bremst ab.
+- In der Luft halten: nach einer kurzen Pause rückwärts drehen. Loslassen: Drehung
+  bremst ab.
+- Die Runde endet nur auf dem Dach oder in einer Lücke.
 - Am Rechner gehen Maus, Leertaste und Pfeil nach oben.
 
 „Fahrgefühl einstellen“ öffnet Regler für Motorkraft, Tempo, Schwerkraft,
-Drehtempo und Nachsicht. Die Startwerte stehen als `DEFAULTS` in `src/sim.js`.
+Drehtempo und die Pause vor der Drehung. Die Startwerte stehen als `DEFAULTS` in `src/sim.js`.
 
 ## Aufbau
 
