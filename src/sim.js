@@ -301,6 +301,9 @@
       p.flat(7).ramp(h * 2.6, h).cut();
       p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 28) - w - 14).cut();
     },
+    kontrolle(p) {
+      p.flat(36).cut();
+    },
     ziel(p) {
       p.flat(12).cut();
       p.flat(140).cut();
@@ -319,6 +322,9 @@
       this.gems = [];
       this.gemLow = 0;
       this.gemsGot = 0;
+      this.checks = []; // Kontrollpunkte: { x, strip }
+      this.checkNo = 0;
+      this.saved = null; // Stand am letzten Kontrollpunkt
       this.seen = {};
       this.hardRow = 0;
       this.penX = -22;
@@ -341,7 +347,11 @@
       };
       this.add('start');
       if (this.level) {
-        for (const key of this.level.track) this.add(BY_KEY[key]);
+        const track = this.level.track;
+        for (let i = 0; i < track.length; i++) {
+          const d = Math.min(1, this.level.d + (0.15 * i) / track.length);
+          this.add(track[i] === '|' ? 'kontrolle' : BY_KEY[track[i]], d);
+        }
         this.add('ziel');
         this.goal = this.pieces[this.pieces.length - 1].x0 + 12;
       }
@@ -349,21 +359,45 @@
       this.place();
     }
 
-    // Leichte Kopie zum Vorausrechnen (nur für den Testfahrer).
-    clone() {
+    // Kopie des Stands. Ohne full bleiben ferne Stücke geteilt, das reicht dem
+    // Testfahrer zum Vorausrechnen.
+    clone(full = false) {
       const c = Object.assign(Object.create(Sim.prototype), this);
       c.b = { ...this.b };
-      c.strips = this.strips.map((s, i) => (i < this.low ? s : { ...s }));
-      c.gems = this.gems.map((q, i) => (i < this.gemLow ? q : { ...q }));
+      c.strips = this.strips.map((s, i) => (full || (i >= this.low && s.x0 < this.b.x + 260) ? { ...s } : s));
+      c.gems = this.gems.map((q, i) => (full || (i >= this.gemLow && q.x < this.b.x + 260) ? { ...q } : q));
       c.events = [];
       c.extend = () => {};
       return c;
     }
 
-    add(type) {
+    // Merkt den Stand am Kontrollpunkt; von dort geht es nach einem Sturz weiter.
+    checkpoint() {
+      const c = this.checks[this.checkNo];
+      if (!c || !this.b.ground || this.b.x < c.x) return;
+      this.checkNo++;
+      const s = this.clone(true);
+      s.saved = null;
+      s.mult = 1;
+      s.low = Math.min(s.low, c.strip);
+      Object.assign(s.b, { strip: c.strip, s: 9, v: 0, tilt: 0, tiltV: 0, w: 0, rot: 0, air: 0, ground: true });
+      s.place();
+      this.saved = s;
+      this.emit('check', { n: this.checkNo, x: c.x });
+    }
+    // Neuer Versuch ab dem letzten Kontrollpunkt, oder null
+    retry() {
+      if (!this.saved) return null;
+      const s = this.saved.clone(true);
+      s.saved = this.saved;
+      return s;
+    }
+
+    add(type, level = 0) {
       const pen = new Pen(this.penX, this.penY);
-      const d = this.level ? this.level.d : clamp(this.score / 400, 0, 1);
+      const d = this.level ? level : clamp(this.score / 400, 0, 1);
       PIECES[type](pen, this.rand, d, this.tune);
+      if (type === 'kontrolle') this.checks.push({ x: this.penX + 9, strip: this.strips.length });
       this.strips.push(...pen.strips);
       this.gems.push(...pen.gems.sort((a, b) => a.x - b.x));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
@@ -578,6 +612,7 @@
       else this.stepAir(hold);
       if (this.dead || this.won) return;
       this.collect();
+      this.checkpoint();
       while (this.pieces[this.nextPiece] && b.x > this.pieces[this.nextPiece].x1) {
         this.nextPiece++;
         this.score += 1;

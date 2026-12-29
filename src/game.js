@@ -19,21 +19,27 @@
   const COLOR_EVERY = 100; // Punkte bis zum Wechsel der Farbwelt im Endlosmodus
 
   // ---- Speicher (nur Komfort, darf fehlen) ----
+  // Neuer Name = neuer Spielstand. Am 29.12.2026 auf Wunsch einmal zurückgesetzt.
+  const STORE = 'rider2.';
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('rider.')) localStorage.removeItem(k);
+  } catch { /* egal */ }
   const load = (k, d) => {
-    try { return JSON.parse(localStorage.getItem('rider.' + k)) ?? d; } catch { return d; }
+    try { return JSON.parse(localStorage.getItem(STORE + k)) ?? d; } catch { return d; }
   };
   const save = (k, v) => {
-    try { localStorage.setItem('rider.' + k, JSON.stringify(v)); } catch { /* egal */ }
+    try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch { /* egal */ }
   };
   const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, all: false, ...load('opts', {}) };
-  const prog = load('levels', {}); // { Levelnummer ab 0: [Ziel, Flips, perfekt] }
+  let prog = load('levels', {}); // { Levelnummer ab 0: bester Fortschritt in Prozent, 100 = geschafft }
   let best = load('best', 0);
   let hintStep = load('hints', 0);
-  const garage = { gems: 0, bikes: [0], trails: [0], bike: 0, trail: 0, ...load('garage', {}) };
-  const STAR_GEMS = 15; // Edelsteine für jeden neuen Stern
-  const open = (i) => i === 0 || opts.all || !!prog[i - 1]?.[0];
+  const NEW_GARAGE = { gems: 0, bikes: [0], trails: [0], bike: 0, trail: 0 };
+  let garage = { ...NEW_GARAGE, ...load('garage', {}) };
+  const LEVEL_GEMS = 50; // Edelsteine für jedes erstmals geschaffte Level
+  const open = (i) => i === 0 || opts.all || prog[i - 1] === 100;
   const firstOpen = () => {
-    const i = LEVELS.findIndex((_, n) => !prog[n]?.[0]);
+    const i = LEVELS.findIndex((_, n) => prog[n] !== 100);
     return i < 0 ? LEVELS.length - 1 : i;
   };
   let sel = load('sel', { mode: 'level', i: firstOpen() });
@@ -65,6 +71,9 @@
   let fade = null; // { from, t } beim Wechsel der Farbwelt
   let pal = WORLDS[0];
   const cam = { x: 0, y: 0, w: 20 };
+  let banked = 0; // schon gutgeschriebene Edelsteine dieser Fahrt
+  let tries = 1;
+  let time = 0;
 
   function setMode(m) {
     mode = m;
@@ -83,10 +92,18 @@
     const b = sim.b;
     prev = { x: b.x, y: b.y, a: b.a };
   };
-  function fresh() {
+  // again: weiter ab dem letzten Kontrollpunkt, wenn es einen gibt
+  function fresh(again) {
     const level = sel.mode === 'level' ? LEVELS[sel.i] : null;
-    sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
-    setWorld(level ? level.world : 0);
+    const back = again && sim.retry();
+    if (back) sim = back;
+    else {
+      sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
+      setWorld(level ? level.world : 0);
+      time = 0;
+    }
+    tries = again ? tries + 1 : 1;
+    banked = sim.gemsGot;
     parts = [];
     floats = [];
     trail = [];
@@ -97,9 +114,9 @@
     cam.x = sim.b.x + 3;
     cam.y = sim.b.y + 1.5;
     cam.w = 12;
-    $('score').textContent = '0';
+    $('score').textContent = sim.score;
     $('mult').textContent = '';
-    $('bar').firstElementChild.style.transform = 'scaleX(0)';
+    $('bar').innerHTML = '<i></i>' + sim.checks.map((c, n) => `<b class="${n < sim.checkNo ? 'on' : ''}" style="left:${(c.x / sim.goal) * 100}%"></b>`).join('');
     audio.set({ level: 1, muffled: false });
   }
   function home() {
@@ -116,23 +133,19 @@
   }
   const showGems = () => { for (const e of document.querySelectorAll('.gems b')) e.textContent = garage.gems; };
   function earn(extra) {
-    const n = sim.gemsGot + extra;
+    const n = sim.gemsGot - banked + extra;
+    banked = sim.gemsGot;
     garage.gems += n;
     save('garage', garage);
     showGems();
     $('got').innerHTML = n ? GEM + `<b>+${n}</b>` : '';
   }
-  function start() {
-    if (mode !== 'home') fresh();
+  function start(again) {
+    if (mode !== 'home') fresh(again);
     sim.b.v = 8;
     paused = false;
     setMode('ride');
-    const l = sim.level;
-    if (hintStep < 3) showHint();
-    else if (l) {
-      $('hint').textContent = `Ziele: ${l.flips} Flips, ${l.perfect} ${l.perfect > 1 ? 'perfekte Landungen' : 'perfekte Landung'}`;
-      setTimeout(() => { if (mode === 'ride' && !paused) $('hint').textContent = ''; }, 2600);
-    } else $('hint').textContent = '';
+    showHint();
   }
   function choose(i) {
     sel = { mode: 'level', i };
@@ -160,8 +173,8 @@
       if (mode === 'won' && sel.i < LEVELS.length - 1) {
         sel = { mode: 'level', i: sel.i + 1 };
         save('sel', sel);
-      }
-      start();
+        start();
+      } else start(mode === 'over');
     }
     hold = true;
   }
@@ -212,7 +225,7 @@
   }
   function float(text, size, color) {
     floats = floats.slice(-1);
-    floats.push({ text, size, color, x: sim.b.cx, y: sim.b.cy + 2, t: 0 });
+    floats.push({ text, size, color, x: sim.b.cx, y: sim.b.cy + 2 + floats.filter((f) => f.t < 0.6).length * 2, t: 0 });
   }
   function handle(e) {
     const b = sim.b;
@@ -266,13 +279,24 @@
         if (record) save('best', (best = sim.score));
         note = record ? 'Neuer Rekord!' : best ? 'Rekord ' + best : '';
         if (record) audio.set({ muffled: false });
-      } else note = `Level ${sel.i + 1}, ${Math.floor(clamp(b.x / sim.goal, 0, 1) * 100)} % geschafft`;
+      } else {
+        const p = Math.min(99, Math.floor(clamp(b.x / sim.goal, 0, 1) * 100));
+        if (p > (prog[sel.i] || 0)) save('levels', { ...prog, [sel.i]: (prog[sel.i] = p) });
+        note = `Level ${sel.i + 1}, ${p} % geschafft`;
+      }
       $('why').textContent = REASONS[e.reason];
       $('best').textContent = note;
-      $('tap').textContent = 'Tippen für den nächsten Versuch';
+      $('tap').textContent = sim.saved ? `Tippen: weiter ab Kontrollpunkt ${sim.checkNo}` : 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
       earn(0);
       setMode('over');
+    } else if (e.type === 'check') {
+      earn(0);
+      audio.star(0);
+      float('Kontrollpunkt', 28, '#ffffff');
+      $('bar').querySelectorAll('b')[e.n - 1]?.classList.add('on');
+      for (const k of [0, 1]) rings.push({ x: b.cx, y: b.cy, t: -k * 0.12, r: 6, color: k ? pal.b : pal.a });
+      burst(b.cx, b.cy + 1, 30, 12, pal.a, { life: 0.9 });
     } else if (e.type === 'gem') {
       audio.gem(sim.gemsGot);
       burst(e.x, e.y, 9, 8, '#bff6ff', { life: 0.4 });
@@ -290,20 +314,16 @@
     $('score').textContent = sim.score;
   }
   const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg>';
-  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.2 4.9 1.4 7.1L12 17.9 5.8 21.4l1.4-7.1L2 9.4l7-.8z"/></svg>';
+  const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function win() {
-    const l = sim.level;
-    const got = [true, sim.flipsTotal >= l.flips, sim.perfects >= l.perfect];
-    const old = prog[sel.i] || [];
-    prog[sel.i] = got.map((g, n) => g || !!old[n]);
-    earn(got.filter((g, n) => g && !old[n]).length * STAR_GEMS);
+    const first = prog[sel.i] !== 100;
+    prog[sel.i] = 100;
     save('levels', prog);
+    earn(first ? LEVEL_GEMS : 0);
     endAt = performance.now();
-    const text = ['Ziel erreicht', `${sim.flipsTotal} von ${l.flips} Flips`, `${sim.perfects} von ${l.perfect} perfekt`];
-    $('stars').innerHTML = got.map((g, n) => `<li class="${g ? 'on' : ''}">${STAR}${text[n]}</li>`).join('');
-    got.filter(Boolean).forEach((_, n) => setTimeout(() => audio.star(n), n * 180));
-    $('why').textContent = got.every(Boolean) ? 'Alles geholt!' : 'Geschafft!';
-    $('best').textContent = '';
+    [0, 1, 2].forEach((n) => setTimeout(() => audio.star(n), n * 180));
+    $('why').textContent = `Level ${sel.i + 1} geschafft!`;
+    $('best').textContent = `${clockText(time)} Minuten, ${tries === 1 ? 'im ersten Versuch' : tries + ' Versuche'}`;
     $('tap').textContent = sel.i < LEVELS.length - 1 ? 'Tippen für Level ' + (sel.i + 2) : 'Tippen, um nochmal zu fahren';
     $('hint').textContent = '';
     const b = sim.b;
@@ -342,6 +362,7 @@
       while (acc >= DT && !sim.dead) {
         acc -= DT;
         keep();
+        if (mode === 'ride') time += DT;
         // Nach dem Ziel rollt das Motorrad von selbst aus.
         sim.step(mode === 'ride' ? hold : false);
         const b = sim.b;
@@ -689,7 +710,34 @@
       e2.stroke();
     }
   }
+  function drawChecks() {
+    sim.checks.forEach((c, n) => {
+      if (Math.abs(c.x - ox) * S > W) return;
+      const y = sim.strips[c.strip].pts[0].y;
+      const done = n < sim.checkNo;
+      const color = done ? pal.a : pal.b;
+      e2.lineCap = 'round';
+      e2.beginPath();
+      e2.moveTo(X(c.x), Y(y));
+      e2.lineTo(X(c.x), Y(y + 4.6));
+      e2.strokeStyle = '#ffffff';
+      e2.lineWidth = 0.14 * S;
+      e2.stroke();
+      const w = Math.sin(clock * 6 + n) * 0.18;
+      e2.beginPath();
+      e2.moveTo(X(c.x), Y(y + 4.6));
+      e2.lineTo(X(c.x + 2.3), Y(y + 3.9 + w));
+      e2.lineTo(X(c.x), Y(y + 3.1));
+      e2.closePath();
+      e2.fillStyle = alpha(color, done ? 0.9 : 0.4);
+      e2.fill();
+      e2.strokeStyle = color;
+      e2.lineWidth = 0.1 * S;
+      e2.stroke();
+    });
+  }
   function drawGate() {
+    drawChecks();
     if (!sim.level) return;
     const x = sim.goal;
     if (Math.abs(x - ox) * S > W) return;
@@ -877,8 +925,8 @@
   function levelList() {
     $('list').innerHTML = WORLDS.map((w, n) => `<h3 style="--c:${w.a}">${w.name}</h3><div class="grid" style="--c:${w.a};--l:${w.low};--t:${w.top}">` +
       LEVELS.map((l, i) => (l.world !== n ? '' :
-        `<button type="button" data-i="${i}" ${open(i) ? '' : 'disabled'}><span>${i + 1}. ${l.name}</span><small>` +
-        (open(i) ? [0, 1, 2].map((k) => STAR.replace('<svg', `<svg class="${prog[i]?.[k] ? 'on' : ''}"`)).join('') : 'Noch gesperrt') +
+        `<button type="button" data-i="${i}" ${open(i) ? '' : 'disabled'} class="${prog[i] === 100 ? 'done' : ''}" style="--p:${prog[i] || 0}%"><span>${i + 1}. ${l.name}</span><small>` +
+        (!open(i) ? 'Noch gesperrt' : prog[i] === 100 ? 'Geschafft' : `${prog[i] || 0} %`) +
         '</small></button>')).join('') + '</div>').join('');
   }
   $('list').addEventListener('click', (e) => {
@@ -904,6 +952,26 @@
       audio.unlock();
     });
   }
+  // Zurücksetzen braucht einen zweiten Tipp, damit es nicht aus Versehen passiert.
+  $('wipe').addEventListener('click', () => {
+    if (!$('wipe').dataset.sure) {
+      $('wipe').dataset.sure = 1;
+      $('wipe').textContent = 'Wirklich alles löschen?';
+      return;
+    }
+    prog = {};
+    best = hintStep = 0;
+    garage = { ...NEW_GARAGE, bikes: [0], trails: [0] };
+    opts.all = $('oAll').checked = false;
+    for (const [k, v] of [['levels', prog], ['best', 0], ['hints', 0], ['garage', garage], ['opts', opts]]) save(k, v);
+    sel = { mode: 'level', i: 0 };
+    $('dSettings').close();
+    home();
+  });
+  $('dSettings').addEventListener('close', () => {
+    delete $('wipe').dataset.sure;
+    $('wipe').textContent = 'Spielstand zurücksetzen';
+  });
   $('mLevel').addEventListener('click', () => { sel = { mode: 'level', i: sel.i }; home(); });
   $('mEndless').addEventListener('click', () => { sel = { mode: 'endless', i: sel.i }; home(); });
   $('play').addEventListener('click', () => { audio.unlock(); start(); });
@@ -1002,5 +1070,5 @@
   home();
   requestAnimationFrame(frame);
   // Zugriff für den Browser-Test
-  globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, choose, start, garage, showGems };
+  globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, get garage() { return garage; }, choose, start, showGems };
 }

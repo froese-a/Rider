@@ -1,7 +1,7 @@
 # Neon-Stunt-Arcade
 
-Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 16 Level in vier
-Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
+Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 16 lange Level
+mit Kontrollpunkten in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
 Abhängigkeiten: `index.html` öffnen.
 
 ## Steuerung
@@ -17,7 +17,7 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/levels.js` | Die 16 Level: Reihenfolge der Bausteine, Schwierigkeit, Ziele |
+| `src/levels.js` | Die 16 Level: Reihenfolge der Bausteine, Kontrollpunkte, Schwierigkeit |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
@@ -25,14 +25,17 @@ Abhängigkeiten: `index.html` öffnen.
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
 
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neues Level ist eine Zeile in
-`src/levels.js`, zum Beispiel `track: 'HGHL'` für Hügel, Lücke, Hügel, Looping.
+`src/levels.js`, zum Beispiel `track: 'HGHL|GH'` für Hügel, Lücke, Hügel, Looping, Kontrollpunkt, Lücke, Hügel.
+
+Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
+Nach einem Sturz geht es am letzten Kontrollpunkt weiter.
 
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
 weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 
 ## Testen
 
-`flips` und `perfekt` planen voraus und müssen ankommen. `vollgas` gibt am Boden immer Gas
+Der Testfahrer plant voraus und muss ankommen, auch aus dem Stand ab jedem Kontrollpunkt. `vollgas` gibt am Boden immer Gas
 und tut in der Luft nichts: Ab Level 3 muss er scheitern, sonst ist das Level zu leicht.
 
 ```sh

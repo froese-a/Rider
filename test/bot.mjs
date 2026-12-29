@@ -48,12 +48,17 @@ function air(sim, style) {
   return best.n;
 }
 
-function ride(sim, style, secs = 150) {
+function ride(sim, style, secs = 150, saves = null, until = Infinity) {
+  let seen = sim.checkNo;
   let left = 0;
   let coast = 0;
   let was = true;
   let k = 0;
-  while (!sim.dead && !sim.won && sim.t < secs) {
+  while (!sim.dead && !sim.won && sim.t < secs && sim.checkNo < until) {
+    if (saves && sim.checkNo > seen) {
+      seen = sim.checkNo;
+      saves.push({ retry: sim.retry.bind({ saved: sim.saved }), checkNo: seen });
+    }
     const b = sim.b;
     let hold;
     if (style === 'vollgas') hold = b.ground;
@@ -80,14 +85,22 @@ const [what = 'level', a, b, c] = process.argv.slice(2);
 if (what === 'level') {
   for (let i = +(a || 1); i <= +(b || LEVELS.length); i++) {
     const level = LEVELS[i - 1];
-    const [f, p, v] = ['flips', 'perfekt', 'vollgas'].map((s) => ride(new Sim(1, { level }), s));
-    const ok = f.sim.won && p.sim.won && f.sim.flipsTotal >= level.flips &&
-      Math.max(f.sim.perfects, p.sim.perfects) >= level.perfect && (i < 3 || !v.sim.won);
+    const saves = [];
+    const p = ride(new Sim(1, { level }), 'perfekt', 400, saves);
+    const v = ride(new Sim(1, { level }), 'vollgas', 400);
+    // Von jedem Kontrollpunkt aus dem Stand muss der nächste erreichbar sein.
+    const bad = saves.filter((s) => {
+      const c = s.retry();
+      const goal = c.checkNo + 1;
+      const r = ride(c, 'perfekt', 400, null, goal);
+      return r.sim.dead;
+    }).map((s) => s.checkNo);
+    const ok = p.sim.won && saves.length === p.sim.checks.length && !bad.length && (i < 3 || !v.sim.won);
     if (!ok) process.exitCode = 1;
     const how = (r) => (r.sim.won ? 'Ziel' : (r.sim.dead || 'Zeit') + '@' + r.where + ' ' + Math.round((100 * r.sim.b.x) / r.sim.goal) + ' %');
-    console.log(ok ? 'ok    ' : 'FEHLER', String(i).padStart(2), level.name.padEnd(22), f.sim.t.toFixed(0) + ' s',
-      '| Flips', f.sim.flipsTotal + '/' + level.flips, '| perfekt', p.sim.perfects + '/' + level.perfect,
-      '| Steine', f.sim.gemsGot + '/' + f.sim.gems.length, '| flips:', how(f), '| perfekt:', how(p), '| vollgas:', how(v));
+    console.log(ok ? 'ok    ' : 'FEHLER', String(i).padStart(2), level.name.padEnd(22), p.sim.t.toFixed(0) + ' s',
+      '| Kontrollpunkte', saves.length + '/' + p.sim.checks.length, bad.length ? 'Neustart scheitert ab ' + bad : 'Neustart ok',
+      '| Steine', p.sim.gemsGot + '/' + p.sim.gems.length, '| plant voraus:', how(p), '| vollgas:', how(v));
   }
 } else {
   const style = a || 'flips';
