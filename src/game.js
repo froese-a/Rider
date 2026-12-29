@@ -32,20 +32,20 @@
   const save = (k, v) => {
     try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch { /* egal */ }
   };
-  const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, all: false, ...load('opts', {}) };
+  const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...load('opts', {}) };
   let prog = load('levels', {}); // { Levelnummer ab 0: bester Fortschritt in Prozent, 100 = geschafft }
   let best = load('best', 0);
   let hintStep = load('hints', 0);
   const NEW_GARAGE = { gems: 0, bikes: [0], trails: [0], bike: 0, trail: 0 };
   let garage = { ...NEW_GARAGE, ...load('garage', {}) };
   const LEVEL_GEMS = 50; // Edelsteine für jedes erstmals geschaffte Level
-  const open = (i) => i === 0 || opts.all || prog[i - 1] === 100;
+  const open = (i) => i === 0 || prog[i - 1] === 100;
   const firstOpen = () => {
     const i = LEVELS.findIndex((_, n) => prog[n] !== 100);
     return i < 0 ? LEVELS.length - 1 : i;
   };
   let sel = load('sel', { mode: 'level', i: firstOpen() });
-  if (!LEVELS[sel.i]) sel = { mode: 'level', i: 0 };
+  if (!LEVELS[sel.i] || !open(sel.i)) sel = { ...sel, i: firstOpen() };
 
   // ---- Zustand ----
   let sim;
@@ -1050,7 +1050,7 @@
   }
   document.querySelector('.settings').addEventListener('click', () => $('dSettings').showModal());
   for (const b of document.querySelectorAll('.close')) b.addEventListener('click', () => b.closest('dialog').close());
-  for (const [id, k] of [['oSound', 'sound'], ['oCalm', 'calm'], ['oAll', 'all']]) {
+  for (const [id, k] of [['oSound', 'sound'], ['oCalm', 'calm']]) {
     $(id).checked = opts[k];
     $(id).addEventListener('change', () => {
       opts[k] = $(id).checked;
@@ -1069,7 +1069,6 @@
     prog = {};
     best = hintStep = 0;
     garage = { ...NEW_GARAGE, bikes: [0], trails: [0] };
-    opts.all = $('oAll').checked = false;
     for (const [k, v] of [['levels', prog], ['best', 0], ['hints', 0], ['garage', garage], ['opts', opts]]) save(k, v);
     sel = { mode: 'level', i: 0 };
     $('dSettings').close();
