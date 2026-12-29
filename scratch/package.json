@@ -1,0 +1,2 @@
+{ "name": "neon-stunt-scratch", "private": true, "type": "module",
+  "dependencies": { "acorn": "^8.0.0", "jszip": "^3.10.1" } }
