@@ -4,7 +4,7 @@
   const WORLDS = [
     { name: 'Neonstadt', a: '#1fe5ff', b: '#ff2f92', top: '#04040f', low: '#22104e', far: '#120b30', near: '#0a0720', block: '#07061a' },
     { name: 'Glutschlucht', a: '#ffb32e', b: '#ff3b4e', top: '#0c0306', low: '#4d1216', far: '#2b0a10', near: '#170509', block: '#120406' },
-    { name: 'Kristallhöhle', a: '#38ffb0', b: '#e8ff47', top: '#010b0d', low: '#064039', far: '#052a28', near: '#021716', block: '#021211' },
+    { name: 'Kristallhöhle', a: '#ff6fd8', b: '#ffe14d', top: '#010b0d', low: '#064039', far: '#052a28', near: '#021716', block: '#021211' },
     { name: 'Orbit', a: '#b98cff', b: '#5ff0ff', top: '#030310', low: '#24104f', far: '#181038', near: '#0c0822', block: '#090619' },
   ];
   const TW = 1100; // Breite einer Kulissenkachel

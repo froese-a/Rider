@@ -13,6 +13,7 @@
     head: 'Auf dem Dach gelandet',
     gap: 'In die Tiefe gefallen',
     loop: 'Im Looping abgerissen',
+    saw: 'In die Säge geraten',
   };
   const FLIP_NAMES = ['', 'Flip', 'Doppelflip', 'Dreifachflip'];
   const HINTS = ['Halten gibt Gas', 'In der Luft halten: Salto rückwärts', 'Loslassen und auf den Rädern landen'];
@@ -513,7 +514,62 @@
     e2.lineWidth = w * 0.55;
     e2.stroke();
   }
+  // Alles, was sich dreht, leuchtet grün, damit man es sofort erkennt.
+  const TURN = '#12f04c';
+  const turns = (st) => !!st.mv && ['flap', 'see', 'gear'].includes(st.mv.type);
+  function drawArc(st, lw) {
+    const p = st.pts.map((q) => sim.world(st, q.x, q.y));
+    const n = p.length - 1;
+    const color = turns(st) ? TURN : pal.a;
+    e2.beginPath();
+    trace(e2, p, 0, n);
+    e2.strokeStyle = alpha(turns(st) ? TURN : pal.b, 0.7);
+    e2.lineWidth = lw * 4;
+    e2.stroke();
+    e2.strokeStyle = pal.block;
+    e2.lineWidth = lw * 3.2;
+    e2.stroke();
+    neon(p, 0, n, color, lw);
+  }
+  function drawSaws(left, right) {
+    for (const w of sim.saws) {
+      if (w.x + w.r < left || w.x - w.r > right) continue;
+      const x = X(w.x);
+      const y = Y(sim.sawY(w));
+      const n = Math.round(w.r * 6);
+      const turn = clock * 5;
+      e2.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * TAU;
+        const o = w.r * S;
+        e2.lineTo(x + Math.cos(a) * o, y + Math.sin(a) * o);
+        e2.lineTo(x + Math.cos(a - 0.05) * o * 0.84, y + Math.sin(a - 0.05) * o * 0.84);
+      }
+      e2.closePath();
+      e2.fillStyle = '#a30508';
+      e2.fill();
+      e2.strokeStyle = '#ff2014';
+      e2.lineWidth = Math.max(2, 0.1 * S);
+      e2.stroke();
+      for (const [k, c] of [[0.52, '#2c0204'], [0.16, '#ff2014']]) {
+        e2.beginPath();
+        e2.arc(x, y, w.r * k * S, 0, TAU);
+        e2.fillStyle = c;
+        e2.fill();
+      }
+      e2.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = turn + (i / 3) * TAU;
+        e2.moveTo(x, y);
+        e2.lineTo(x + Math.cos(a) * w.r * 0.5 * S, y + Math.sin(a) * w.r * 0.5 * S);
+      }
+      e2.strokeStyle = '#a30508';
+      e2.lineWidth = 0.35 * S;
+      e2.stroke();
+    }
+  }
   function drawSlab(st, lw) {
+    if (st.arc) return drawArc(st, lw);
     const p = st.pts.map((q) => sim.world(st, q.x, q.y));
     const n = p.length - 1;
     const t = 0.75;
@@ -526,7 +582,7 @@
     const soon = st.touched >= 0 && st.touched - sim.t < 0.3;
     const jit = soon && !st.gone && !opts.calm ? (Math.random() - 0.5) * 0.12 : 0;
     if (jit) for (const q of p) q.y += jit;
-    const color = soon ? pal.b : pal.a;
+    const color = soon ? pal.b : turns(st) ? TURN : pal.a;
     e2.globalAlpha = a;
     e2.beginPath();
     trace(e2, p, 0, n);
@@ -617,9 +673,14 @@
     }
     e2.globalAlpha = 1;
   }
+  // Zackige Unterseite der schwebenden Inseln, an freien Enden dünner
+  const jag = (x) => Math.abs(Math.sin(x * 12.99) * 437.5) % 1;
   function drawBlock(st) {
     const p = st.pts;
     const n = p.length - 1;
+    const k = sim.strips.indexOf(st);
+    const joinL = k > 0 && !sim.strips[k - 1].slab && sim.linked(k - 1);
+    const joinR = !!sim.strips[k + 1] && !sim.strips[k + 1].slab && sim.linked(k);
     // Umriss ohne Loopings
     const top = [];
     for (let i = 0; i <= n; i++) if (!st.loops.some((l) => i > l[0] && i < l[1])) top.push(p[i]);
@@ -628,8 +689,15 @@
     M.beginPath();
     trace(M, top, 0, top.length - 1);
     M.lineTo(X(p[n].x) + 0.8, Y(p[n].y));
-    M.lineTo(X(p[n].x) + 0.8, H + 40);
-    M.lineTo(X(p[0].x), H + 40);
+    for (let i = top.length - 1; i >= 0; i -= i > 6 ? 6 : Math.max(1, i)) {
+      const q = top[i];
+      const l = joinL ? 1e3 : q.x - st.x0;
+      const r = joinR ? 1e3 : st.x1 - q.x;
+      const edge = i === 0 || i === top.length - 1;
+      const deep = Math.min(6.5, 1.6 + Math.min(l, r) * 0.6) + (edge ? 0 : jag(i) * 1.8);
+      M.lineTo(X(q.x) + (i === top.length - 1 ? 0.8 : 0), Y(q.y - deep));
+    }
+    M.closePath();
     M.fillStyle = alpha(pal.block, 0.93);
     M.fill();
     const f = M.createLinearGradient(0, Y(hi), 0, Y(hi - 13));
@@ -638,6 +706,8 @@
     f.addColorStop(1, alpha(pal.b, 0));
     M.fillStyle = f;
     M.fill();
+    M.save();
+    M.clip();
     M.beginPath();
     for (let i = 0; i < top.length; i++) {
       if (Math.floor(top[i].x / 3) === Math.floor((top[i + 1] || top[i]).x / 3)) continue;
@@ -649,6 +719,7 @@
     M.strokeStyle = alpha(pal.a, 0.13);
     M.lineWidth = 1.5;
     M.stroke();
+    M.restore();
   }
   function drawTrack(st, lw) {
     const p = st.pts;
@@ -656,7 +727,7 @@
     if (st.gap) {
       e2.beginPath();
       e2.moveTo(X(p[0].x), Y(p[0].y));
-      e2.lineTo(X(p[0].x), Y(p[0].y - 5));
+      e2.lineTo(X(p[0].x), Y(p[0].y - 1.6));
       e2.strokeStyle = alpha(pal.b, 0.8);
       e2.lineWidth = lw * 0.7;
       e2.stroke();
@@ -852,6 +923,7 @@
     }
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
+    drawSaws(left, right);
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);
 

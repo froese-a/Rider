@@ -43,3 +43,7 @@ node test/bot.mjs level            # alle Level
 node test/bot.mjs level 5 8        # Level 5 bis 8
 node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 ```
+
+## Farben
+
+Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Rot sind Sägen: Berühren heißt Sturz.
