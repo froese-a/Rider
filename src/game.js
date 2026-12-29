@@ -190,6 +190,20 @@
     sel = { mode: 'level', i };
     home();
   }
+  // Die ersten Tempo-Abschnitte einer Sitzung erklären sich im Klartext.
+  let tempoSeen = 0;
+  let tempoText = null;
+  function tempoHint() {
+    const b = sim.b;
+    const st = b.ground ? sim.strips[b.strip] : null;
+    const text = st && st.tempo && tempoSeen < 6
+      ? ['Zu langsam: Gas geben', 'Tempo passt', 'Zu schnell: loslassen'][sim.pacing(st) + 1] : null;
+    if (text === tempoText) return;
+    if (!text) tempoSeen++;
+    tempoText = text;
+    if (text) $('hint').textContent = text;
+    else showHint();
+  }
   const showHint = () => { $('hint').textContent = mode === 'ride' && hintStep < 3 ? HINTS[hintStep] : ''; };
   function hintDone(i) {
     if (hintStep !== i) return;
@@ -323,7 +337,7 @@
         if (p > (prog[sel.i] || 0)) save('levels', { ...prog, [sel.i]: (prog[sel.i] = p) });
         note = `Level ${sel.i + 1}, ${p} % geschafft`;
       }
-      $('why').textContent = REASONS[e.reason];
+      $('why').textContent = (sim.off && e.reason !== 'head' ? (sim.off < 0 ? 'Zu langsam abgesprungen' : 'Zu schnell abgesprungen') : REASONS[e.reason]);
       $('best').textContent = note;
       $('tap').textContent = sim.saved ? `Tippen: weiter ab Kontrollpunkt ${sim.checkNo}` : 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
@@ -412,6 +426,7 @@
       sim.events = [];
       if (mode === 'ride') ev.forEach(handle);
       if (mode === 'ride') {
+        tempoHint();
         if (sim.b.ground && hold && sim.t > 1) hintDone(0);
         if (!sim.b.ground && sim.b.rot > 3) hintDone(1);
         if (sim.level) $('bar').firstElementChild.style.transform = `scaleX(${clamp(sim.b.x / sim.goal, 0, 1)})`;
@@ -691,6 +706,7 @@
     e2.strokeStyle = alpha(pal.b, 0.45);
     e2.stroke();
     neon(p, 0, n, color, lw);
+    if (st.tempo && !st.gone) drawTempo(st, lw, 0.6);
     const m = st.mv;
     if (m) {
       // Antrieb sichtbar machen: Gelenk oder Schubdüsen
@@ -794,6 +810,44 @@
     M.stroke();
     M.restore();
   }
+  // Tempo-Abschnitt: weiße Pfeile nach vorn = schneller, rote zurück = bremsen,
+  // grüne Striche = genau richtig.
+  function drawTempo(st, lw, low = 0) {
+    const on = mode === 'ride' && Math.abs(sim.b.x - st.x0) < 70;
+    const s = on ? sim.pacing(st) : 0;
+    const color = s < 0 ? '#ffffff' : s > 0 ? '#ff4a2e' : '#3dff7c';
+    const slide = s ? (((clock * 6 * -s) % 2.6) + 2.6) % 2.6 : 0;
+    const p = st.pts;
+    e2.lineWidth = lw * 1.1;
+    e2.strokeStyle = color;
+    e2.beginPath();
+    for (let q = 1.3; q < st.len; q += 2.6) {
+      const at = Math.min(q + slide, st.len - 0.3);
+      let i = 0;
+      while (i < p.length - 1 && p[i].s < at) i++;
+      const c = Math.cos(p[i].h);
+      const n = Math.sin(p[i].h);
+      const w = sim.world(st, p[i].x, p[i].y);
+      const to = (u, h, f) => e2[f](X(w.x + u * c - h * n), Y(w.y + u * n + h * c));
+      to(0.32 * s, -1.35 - low, 'moveTo');
+      to(-0.32 * s, -0.9 - low, 'lineTo');
+      to(0.32 * s, -0.45 - low, 'lineTo');
+    }
+    e2.stroke();
+  }
+  // Die richtige Flugbahn als gepunktete Linie
+  function drawPaths(left, right) {
+    e2.fillStyle = alpha('#3dff7c', 0.75);
+    for (const l of sim.paths) {
+      if (l[l.length - 1].x < left || l[0].x > right) continue;
+      e2.beginPath();
+      for (const q of l) {
+        e2.moveTo(X(q.x), Y(q.y));
+        e2.arc(X(q.x), Y(q.y), 0.11 * S, 0, TAU);
+      }
+      e2.fill();
+    }
+  }
   function drawTrack(st, lw) {
     const p = st.pts;
     const n = p.length - 1;
@@ -822,6 +876,7 @@
       e2.stroke();
     }
     neon(p, 0, n, pal.a, lw);
+    if (st.tempo) drawTempo(st, lw);
     if (st.mark) {
       // Pfeile auf der Fahrbahn: ‹ Gas wegnehmen, › Vollgas
       const d = st.mark === 'fast' ? 1 : -1;
@@ -1006,6 +1061,7 @@
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
     drawSaws(left, right);
+    drawPaths(left, right);
     drawSpikes(left, right);
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);

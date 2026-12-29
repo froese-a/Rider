@@ -30,6 +30,8 @@ Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwie
 Nach einem Sturz bleibt die Strecke gleich. Gleiche Bausteine kommen möglichst nicht kurz hintereinander.
 Sägen, Schaukeln, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
+In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Striche an der
+Bahn zeigen es an: weiße Pfeile nach vorn heißen Gas, rote zurück heißen loslassen, grün passt.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
 Nach einem Sturz geht es am letzten Kontrollpunkt weiter.

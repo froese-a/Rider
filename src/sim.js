@@ -55,6 +55,10 @@
     gleiter: { key: 'S', at: 150, hard: true },
     wender: { key: 'D', at: 180, hard: true },
     insel: { key: 'I', at: 220, hard: true },
+    tor: { key: 'B', at: 65, hard: true },
+    trittsteine: { key: '1', at: 105, hard: true },
+    bremsplatten: { key: '2', at: 135, hard: true },
+    deckel: { key: '3', at: 85, hard: true },
   };
   const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
@@ -83,6 +87,7 @@
       this.gems = [];
       this.saws = [];
       this.spikes = [];
+      this.paths = [];
       this.cur = null;
       this.extra = {};
       this.moved = 0;
@@ -141,8 +146,22 @@
     // Pendelnde Säge auf der Flugbahn eines Sprungs mit Tempo v, dx hinter der Kante.
     // off: Abstand zur Flugbahn bei der Ankunft. 0 = genau im Weg.
     cross(dx, slope, v, g, rad, off, amp, w) {
-      const y = CG + slope * dx - (g * dx * dx * (1 + slope * slope)) / (2 * v * v);
+      const y = flight(dx, slope, v, g);
       this.saws.push({ x: this.x + dx, y: this.y + y + off, r: rad, amp, w, ph: 0 });
+      return this;
+    }
+    // Flugbahn mit dem richtigen Tempo v, wird als gepunktete Linie gezeigt
+    path(slope, v, g, dx) {
+      const line = [];
+      for (let x = 0; x <= dx; x += 0.8) line.push({ x: this.x + x, y: this.y + flight(x, slope, v, g) });
+      this.paths.push(line);
+      return this;
+    }
+    // Stachelleiste ab (dx, dy) um (lx, ly), die Spitzen zeigen nach (nx, ny)
+    wall(dx, dy, lx, ly, nx, ny) {
+      const n = Math.ceil(Math.hypot(lx, ly) / 1.2);
+      const at = (i) => ({ x: this.x + dx + (lx * i) / n, y: this.y + dy + (ly * i) / n });
+      for (let i = 0; i < n; i++) this.spikes.push({ a: at(i), b: at(i + 1), nx, ny });
       return this;
     }
     // Merkt die Punkte ab hier als Looping (für Haftung und Darstellung)
@@ -227,6 +246,8 @@
     }
   }
 
+  // Höhe des Mittelpunkts dx hinter der Kante, nach einem Absprung mit Tempo v
+  const flight = (dx, slope, v, g) => CG + slope * dx - (g * dx * dx * (1 + slope * slope)) / (2 * v * v);
   // So weit fliegt, wer mit Tempo v über eine Rampe springt.
   const reach = (q, slope, drop, v = q.vmax + 1) => {
     const a = Math.atan(slope);
@@ -555,6 +576,63 @@
       for (const k of [0, Math.PI]) p.saws.push({ x: p.x + 13, y: p.y + 6.2, r: 0.9 + d * 0.5, amp: 0, orb: 5, w: 1.7 + d * 0.5, ph: ph + k });
       p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
     },
+    // ---- Tempo-Abschnitte: zu langsam und zu schnell enden beide im Sturz ----
+    // tempo = Bereich an der Absprungkante; die Fahrbahn zeigt, ob man darin liegt.
+    tor(p, r, d, q) {
+      // Durch die Öffnung in einer Stachelwand. Zu langsam: untere Wand, zu schnell: obere.
+      const g = q.gravity;
+      const v = 15.5 + r() * 2;
+      const D = 15;
+      const half = 3.2 - d * 0.8;
+      p.flat(6).cut().set({ tempo: [v - 1.6 + d * 0.6, v + 1.6 - d * 0.6] }).flat(40).ramp(8, 2.2).cut();
+      const y = flight(D, 0.55, v, g) - 0.8;
+      p.path(0.55, v, g, D + 5).wall(D, y + half, 0, 9, -1, 0).wall(D, y - half, 0, -8, -1, 0);
+      p.gems.push({ x: p.x + D, y: p.y + y });
+      p.move(D + 3, flight(D + 6, 0.55, v, g) - 2.2).runout(12, 3).flat(22).cut();
+    },
+    trittsteine(p, r, d, q) {
+      // Kurze Inseln, jede will wieder das mittlere Tempo.
+      const v = 16.5;
+      const n = 2 + Math.round(r() * 0.6 + d);
+      const tempo = [v - 2, v + 2.4 - d * 0.6];
+      p.flat(6).cut().set({ tempo }).flat(38).ramp(4.5, 1.125).cut();
+      for (let i = 0; i <= n; i++) {
+        p.path(0.5, v, q.gravity, 16).arc(0.5, v, q.gravity, 2);
+        if (i < n) p.move(13, -1.6).set({ slab: true, tempo }).flat(3.6 - d).ramp(4.5, 1.125).cut();
+      }
+      p.move(13, -2.5).runout(10, 2).flat(24).cut();
+    },
+    bremsplatten(p, r, d, q) {
+      // Hinter dem Motorrad bricht die Bahn weg, vor ihm hängen Sägen in der Flugbahn der Schnellen.
+      const g = q.gravity;
+      const v = 17;
+      const tempo = [v - 1.7, v + 2.3 - d * 0.7];
+      const D = 14;
+      p.flat(6).cut().set({ tempo }).flat(26).cut();
+      const n = 6 + Math.round(r() * 2 + d * 3);
+      for (let i = 0; i < n; i++) p.set({ slab: true, plate: true, pace: 14.5, tempo }).flat(3.25).cut();
+      p.set({ slab: true, tempo }).ramp(7, 1.9).cut();
+      tempo.push(p.y); // Höhe der Kante, gilt schon ab der Anfahrt
+      const rad = 1.5;
+      const y = flight(D, 0.55, v, g) + rad + 0.45 + 1.7 - d * 0.6;
+      p.path(0.55, v, g, D + 5);
+      for (let i = 0; i < 3; i++) p.saw(D + i * 0.4, y + i * 2.7, rad);
+      p.gems.push({ x: p.x + D, y: p.y + flight(D, 0.55, v, g) });
+      p.move(D + 3, flight(D + 3, 0.55, v - 1.8, g) - 0.4).runout(12, 3).flat(22).cut();
+    },
+    deckel(p, r, d, q) {
+      // Steil hinauf auf einen Absatz unter einer Stacheldecke.
+      const v = 16 + r();
+      const a = 1.2;
+      const s = Math.tan(a);
+      const top = CG + (v * Math.sin(a)) ** 2 / (2 * q.gravity);
+      p.flat(6).cut().set({ tempo: [v - 1, v + 2.2 - d * 0.8] }).flat(34).bend(6, 0, a).cut();
+      p.path(s, v, q.gravity, 9.5);
+      p.wall(-1, top + 2.7 - d * 0.6, 15, 0, 0, -1);
+      p.gems.push({ x: p.x + 6, y: p.y + top });
+      p.move(7, top - 3).set({ slab: true }).flat(14).curve(16, (t) => [16 * t, -3 * (1 - Math.cos(Math.PI * t))]).cut();
+      p.flat(16).cut();
+    },
     kontrolle(p) {
       p.flat(36).cut();
     },
@@ -575,6 +653,7 @@
       this.pieces = [];
       this.gems = [];
       this.saws = [];
+      this.paths = []; // gezeigte Flugbahnen der Tempo-Abschnitte
       this.spikes = []; // Stachelleisten: Strecke a-b, Spitzen in Richtung n
       this.gemCount = 0;
       this.gemLow = 0;
@@ -590,6 +669,7 @@
       this.t = 0;
       this.mx = 0; // Position, an der die Bewegungen hängen, und ihr Tempo
       this.mv = 0;
+      this.off = 0; // Tempo beim letzten Absprung: -1 zu langsam, 1 zu schnell
       this.score = 0;
       this.mult = 1;
       this.nextPiece = 1;
@@ -660,6 +740,7 @@
       this.strips.push(...pen.strips);
       this.saws.push(...pen.saws);
       this.spikes.push(...pen.spikes);
+      this.paths.push(...pen.paths);
       // Nur jeder dritte bleibt: Diamanten sollen selten sein.
       this.gems.push(...pen.gems.sort((a, b) => a.x - b.x).filter(() => this.gemCount++ % 3 === 0));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
@@ -769,6 +850,16 @@
       b.y = b.cy - Math.cos(b.a) * CG;
     }
 
+    // Passt das Tempo zur Vorgabe des Stücks? -1 zu langsam, 0 richtig, 1 zu schnell.
+    // Rechnet ein, was der Anstieg bis zur Kante noch kostet.
+    pacing(st) {
+      const b = this.b;
+      const edge = st.tempo[2] ?? st.pts[st.pts.length - 1].y;
+      const rise = Math.max(0, edge - b.y);
+      const v = Math.sqrt(Math.max(0, b.v * b.v - 2 * this.tune.gravity * rise));
+      return v < st.tempo[0] ? -1 : v > st.tempo[1] ? 1 : 0;
+    }
+
     emit(type, data) {
       this.events.push({ type, ...data });
     }
@@ -861,7 +952,7 @@
     // Startet die Bruchwelle beim ersten Kontakt; sie läuft der Reihe nach durch.
     crumble(j) {
       const from = this.strips[j];
-      const pace = from.len / (this.tune.vmax * CHASE);
+      const pace = from.len / (from.pace || this.tune.vmax * CHASE);
       for (let i = j; this.strips[i] && this.strips[i].plate; i++) {
         this.strips[i].touched = this.t + (i - j + 1) * pace + 0.02;
       }
@@ -952,6 +1043,8 @@
       const st = this.strips[b.strip];
       // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
       const sv = st.gone || (st.mv && ['see', 'swing'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
+      // Merkt sich, ob das Tempo gepasst hat; nach einem Sturz steht der Grund da.
+      this.off = st.tempo ? (st.gone ? -1 : this.pacing(st)) : 0;
       b.ground = false;
       b.vx = Math.cos(m.h) * b.v + sv.x;
       b.vy = Math.sin(m.h) * b.v + sv.y;

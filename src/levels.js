@@ -2,6 +2,7 @@
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
 // U Kette aus drei Halbkreisen  E kippende Schalen  Y große Schüssel
 // J Kletterkurven  M Schaukel  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
+// Tempo treffen (zu langsam und zu schnell stürzt): B Stacheltor  1 Trittsteine  2 Bremsplatten  3 Stacheldecke
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
 // | Kontrollpunkt
@@ -22,12 +23,19 @@
     'DYE', 'RFU', 'TYA', 'WFN',
     'FZN', 'NIZ', 'ZFO', 'NFI', 'IZF', 'ONZ', 'YNF', 'OFN', 'ZIO', 'FIU',
     'KUZ', 'OKE', 'YKJ', 'NKX',
+    // Mit Tempo-Abschnitten
+    'E3Z', 'U3G', 'O3X', 'Z3L', 'Y3E', 'F3U', 'Z2O', 'E2J', 'U2Y', 'J2F', 'BZU', 'EBO',
+    'JBE', 'UBM', 'FB3', '1UZ', 'O1E', 'Y1J', '1MB', 'T13', '2N1', 'AB2', 'S3D', 'I2B',
   ];
   // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
+  const FROM = { 3: 7, 2: 10, B: 12, 1: 15, H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
   // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
   // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
   const RISK = {
+    B: [0.33, 0.4, 0.43, 0.5, 0.58, 0.6, 0.6],
+    1: [0.27, 0.32, 0.37, 0.4, 0.4, 0.4, 0.4],
+    2: [0.1, 0.17, 0.25, 0.3, 0.45, 0.5, 0.57],
+    3: [0.13, 0.13, 0.17, 0.2, 0.23, 0.23, 0.23],
     G: [0, 0, 0.03, 0.03, 0.03, 0.04, 0.05],
     Z: [0, 0, 0, 0, 0.03, 0.03, 0.05],
     O: [0, 0, 0, 0.02, 0.03, 0.05, 0.1],
@@ -47,7 +55,7 @@
     C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
   };
   // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
-  const BASE = { E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
+  const BASE = { B: 0.03, 1: 0.03, 2: 0.03, 3: 0.03, E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
 
   function risk(key, d) {
     const q = RISK[key];
