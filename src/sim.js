@@ -117,15 +117,6 @@
     runout(len, h) {
       return this.curve(len, (t) => [len * t, h * ((1 - t) * (1 - t) - 1)]);
     }
-    loop(r, shift) {
-      const a = this.cur.pts.length - 1;
-      this.curve(TAU * r, (t) => [
-        r * Math.sin(TAU * t) + shift * t,
-        r * (1 - Math.cos(TAU * t)),
-      ]);
-      this.cur.loops.push([a, this.cur.pts.length - 1]);
-      return this;
-    }
     to(x, y) {
       return this.move(x - this.x, y - this.y);
     }
@@ -255,14 +246,37 @@
       const h = 2 + r() * 0.6;
       const w = 12 + r() * 4 + d * 5;
       const drop = 1 + r() * 2;
-      p.flat(16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
+      p.flat(d > 0.6 ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
+      if (d > 0.6) p.saw(14, 2.5, 1.2 + d * 0.5, 8.5 - d, 1.3 + d * 0.5, r() * TAU);
       p.move(w, -drop).runout(10, 2);
       p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
     looping(p, r, d) {
-      p.flat(20).row(-9, 3).loop(4.4 + r() * 1.2, 4);
-      if (r() < d) p.flat(9).loop(4 + r(), 4);
-      p.flat(12).cut();
+      // Offener Looping in der Luft. Wo sich Hin- und Rückweg kreuzen würden, ist
+      // keine Bahn: durch die Lücke hinein, herum, durch dieselbe Lücke hinaus.
+      const R = 4.6 + r() * 0.6;
+      const up = 1.25; // Richtung hinein
+      const down = TAU - 0.52; // Richtung hinaus
+      const gap = 2.1 + d * 0.9;
+      p.flat(16).cut();
+      p.set({ boost: 24 - d * 3 }).flat(3).bend(6.5, 0, up).curve(1.5, (t) => [1.5 * Math.cos(up) * t, 1.5 * Math.sin(up) * t]).cut();
+      const { x, y } = p;
+      const long = R * 1.226 - gap; // gerade Stücke bis kurz vor die Kreuzung
+      const line = (a) => p.curve(long, (t) => [long * Math.cos(a) * t, long * Math.sin(a) * t]);
+      p.move(2 * gap * Math.cos(up) + 0.2, 2 * gap * Math.sin(up)).set({ slab: true, arc: true, open: true });
+      line(up).bend(R, up, down);
+      line(down).loopFrom(0);
+      const c = [p.x, p.y]; // Ende des Loopings
+      const n = p.cur.pts.length;
+      for (const u of [0.3, 0.42, 0.54, 0.66]) {
+        const q = p.cur.pts[Math.round(n * u)];
+        const o = p.cur.pts[Math.round(n * u) + 1];
+        const l = Math.hypot(o.x - q.x, o.y - q.y);
+        p.gems.push({ x: q.x - (o.y - q.y) / l, y: q.y + (o.x - q.x) / l });
+      }
+      p.cut().to(x + 0.3, Math.min(y, c[1] - 0.6));
+      p.set({ slab: true, arc: true }).curve(6, (t) => [6 * Math.cos(0.36) * t, -6 * Math.sin(0.36) * t]).bend(9, -0.36, 0.55).cut();
+      p.move(11 + d * 3, -4).runout(12, 3).flat(24).cut();
     },
     klappe(p, r, d) {
       // Die Straße klappt Stück für Stück vor dem Fahrer auf.
@@ -297,7 +311,7 @@
       const near = reach(q, 0.55, 2.5, q.vmax - 1);
       const land = reach(q, 0.55, 6.5, q.vmax - 0.5) + 6.5;
       p.set({ mark: 'slow' }).flat(24).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.74, q.gravity, 3).cut();
-      const len = near * (0.44 - d * 0.04);
+      const len = near * (0.56 - d * 0.14);
       p.move(near * 0.42, -2.5).flat(len - 6).ramp(6, 1.8).cut();
       p.move(land - near * 0.42 - len, -5.8).runout(10, 2).flat(18).cut();
     },
@@ -328,55 +342,57 @@
       p.flat(reach(q, a, 5) * 0.85 - 12).cut();
     },
     turbo(p, r, d, q) {
-      p.flat(10).cut();
+      p.flat(d > 0.5 ? 20 : 10).cut();
       p.flat(9);
       const h = 5 + r();
       const w = 26 + d * 6;
       p.flat(7).cut().set({ boost: true }).ramp(h * 2.6, h).cut();
+      if (d > 0.5) p.saw(30, 10.5, 1.4 + d * 0.8, 9 - d * 2, 1.2 + d * 0.4, r() * TAU);
       p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 29) - w - 14).cut();
     },
     stufen(p, r, d) {
-      // Einzelne Rampen in der Luft, jede höher als die davor.
-      const n = 3 + Math.round(r() + d);
+      // Einzelne Rampen in der Luft, jede höher als die davor. Später sind sie
+      // kürzer und schweben auf und ab.
+      const n = 2 + Math.round(r() + d * 2.5);
       p.flat(14).bend(12, 0, Math.PI / 4).curve(2, (t) => [2 * t, 2 * t]).cut();
+      const len = 9.5 - d * 3;
+      const amp = Math.max(0, d - 0.4) * 2.2;
+      const ph = r() * TAU;
       for (let i = 0; i < n; i++) {
         p.gems.push({ x: p.x + 3.4, y: p.y + 3.4 });
-        p.move(6, 1).set({ slab: true, arc: true });
-        const len = 9 - d;
+        const mv = amp ? { type: 'lift', amp, w: 1.6 + d, ph: ph + i * 0.9 } : undefined;
+        p.move(6, 1).set({ slab: true, arc: true, mv });
         p.curve(len, (t) => [len * t, len * t]).cut();
       }
       p.arc(1, 18, 15, 5);
       p.move(11, -8).runout(12, 3).flat(20).cut();
     },
     boegen(p, r, d) {
-      // Frei schwebende Bögen und Loopings, von einem in den nächsten springen.
-      const n = 2 + Math.round(r() * 0.8 + d);
+      // Frei schwebende Bögen, von einem in den nächsten springen.
+      // Später bremsen sie weniger ab, dann muss man das Gas selbst dosieren.
+      const n = 2 + Math.round(r() * 0.8 + d * 2);
       const up = 0.87;
-      p.flat(10).cut().set({ cap: 17 }).flat(8).bend(9, 0, up).cut();
+      const cap = 17 + Math.max(0, d - 0.4) * (0.5 + r() * 3);
+      const amp = Math.max(0, d - 0.35) * 2;
+      p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, up).cut();
       for (let i = 0; i < n; i++) {
-        const loop = i === n - 1 || r() < 0.35;
-        const rad = loop ? 7.5 : 8.6 + r() * 0.8;
         p.arc(1.15, 17, 15, 3);
-        p.move(loop ? 17.5 : 15, -0.8).set({ slab: true, arc: true, cap: 17 });
-        if (loop) {
-          p.bend(rad, -0.9, 0);
-          const a = p.cur.pts.length - 1;
-          p.bend(rad, 0, TAU, 5).loopFrom(a).bend(rad, 0, up);
-        } else p.bend(rad, -0.92, up);
-        p.cut();
+        const mv = amp ? { type: 'slide', amp, w: 1.4 + d * 0.6, ph: r() * TAU } : undefined;
+        p.move(15, -0.8).set({ slab: true, arc: true, cap, min: 16.5, mv }).bend(8.6 + r() * 0.8, -0.92, up).cut();
       }
       p.arc(1.15, 17, 15, 3);
-      p.move(12, -5).runout(12, 3).flat(18).cut();
+      p.move(10, -5).runout(12, 3).flat(20).cut();
     },
     saege(p, r, d) {
       const h = 4;
-      p.flat(16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
-      const amp = d > 0.35 ? 0.9 : 0;
+      p.flat(d > 0.45 ? 34 : 16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      const amp = Math.max(0, d - 0.2) * 1.2;
       p.saw(7, -1.6 - amp, 3, amp, 2.4, r() * TAU).saw(15.5, -3.2 - amp, 3, amp, 2.4, r() * TAU);
-      if (d > 0.6) p.saw(18, 17, 2.6, 1.5, 1.7, r() * TAU);
+      // Eine dritte Säge pendelt durch die Flugbahn: den richtigen Moment abwarten.
+      if (d > 0.45) p.saw(17, 5.5, 1.3 + d * 0.5, 8.5 - d, 1.4 + d * 0.5, r() * TAU);
       p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
     },
-    roehre(p) {
+    roehre(p, r, d) {
       // Steil nach oben, dann dreht sich ein Balken unter das Motorrad.
       p.flat(8).cut();
       p.set({ boost: 22 }).flat(8).cut();
@@ -384,16 +400,19 @@
       for (let i = 0; i < 4; i++) p.gems.push({ x: p.x + 0.8 + i * 0.7, y: p.y + 3 + i * 2.6 });
       p.move(3, 7);
       p.set({ slab: true, mv: { type: 'flap', from: -Math.PI / 2, pivot: 0.5, dur: 0.4, air: true } });
-      p.flat(17).cut();
+      p.flat(17 - d * 5).cut();
       p.move(5, -6).runout(10, 2).flat(18).cut();
     },
     schacht(p, r, d, q) {
       // Sturzflug zwischen zwei Stachelreihen. Wer bremst oder zu früh Gas
       // wegnimmt, fällt zu steil.
       const v = 12;
-      p.flat(12).cut();
-      p.set({ cap: v }).flat(12).cut();
-      const half = 3.3 - d * 0.6;
+      // Später bremst die Bahn nicht mehr ganz ab, dann muss man selbst vom Gas.
+      const slow = d > 0.5;
+      if (slow) p.set({ mark: 'slow' });
+      p.flat(slow ? 24 : 12).cut();
+      p.set({ cap: v + Math.max(0, d - 0.5) * (0.8 + r() * 1.8) }).flat(12).cut();
+      const half = 3.7 - d * 0.7;
       const at = (t, side) => {
         const l = Math.hypot(v, q.gravity * t);
         return {
@@ -417,7 +436,7 @@
       const R = 7;
       p.flat(18).cut();
       const { x, y } = p;
-      p.saw(0, R, 2.8 + d * 0.5);
+      p.saw(0, R, 2.4 + d * 1.6);
       for (const a of [1.2, 2.4, 3.6]) p.gems.push({ x: x + Math.sin(a) * (R - 1), y: y + R - Math.cos(a) * (R - 1) });
       p.set({ slab: true, arc: true, cap: 15, mv: { type: 'gear', r: R, turn: 1.75 } });
       p.bend(R, 0, TAU * 0.83).loopFrom(0).cut();
@@ -514,6 +533,10 @@
       if (!this.saved) return null;
       const s = this.saved.clone(true);
       s.saved = this.saved;
+      // Nach mehreren Stürzen laufen die beweglichen Teile anders versetzt, damit
+      // man nicht an einem ungünstigen Takt hängen bleibt.
+      this.saved.fails = (this.saved.fails || 0) + 1;
+      if (this.saved.fails > 4) s.t += Math.random() * 6;
       return s;
     }
 
@@ -818,7 +841,8 @@
       }
       if (b.v > vmax) b.v -= (b.v - vmax) * 0.9 * DT;
 
-      const cap = this.strips[b.strip].cap;
+      const { cap, min } = this.strips[b.strip];
+      if (min && b.v > 0 && b.v < min) b.v = Math.min(min, b.v + 60 * DT); // Bögen halten in Schwung
       if (cap && b.v > cap) b.v = Math.max(cap, b.v - 60 * DT);
       b.s += b.v * DT;
       const st = this.strips[b.strip];
@@ -993,7 +1017,7 @@
       for (let i = Math.max(1, this.low); i < this.strips.length; i++) {
         const st = this.strips[i];
         if (st.x0 > b.x + 10) break;
-        if (st.gone || st.off || Math.abs(st.x0 - b.x) > 8 || this.linked(i - 1)) continue;
+        if (st.gone || st.off || st.open || Math.abs(st.x0 - b.x) > 8 || this.linked(i - 1)) continue;
         const e = this.end(i, false);
         for (const [x, y] of [front, rear]) {
           const under = e.y - y;

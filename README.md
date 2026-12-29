@@ -1,6 +1,6 @@
 # Neon-Stunt-Arcade
 
-Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 16 lange Level
+Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 100 Level
 mit Kontrollpunkten in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
 Abhängigkeiten: `index.html` öffnen.
 
@@ -17,15 +17,17 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/levels.js` | Die 16 Level: Reihenfolge der Bausteine, Kontrollpunkte, Schwierigkeit |
+| `src/levels.js` | Die 100 Level: Abschnitte, Auslosung, Schwierigkeit |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
 
-Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neues Level ist eine Zeile in
-`src/levels.js`, zum Beispiel `track: 'HGHL|GH'` für Hügel, Lücke, Hügel, Looping, Kontrollpunkt, Lücke, Hügel.
+Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
+`src/levels.js`, zum Beispiel `'HGL'` für Hügel, Lücke, Looping. Jeder Abschnitt passt hinter jeden.
+Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwierigkeit des Levels.
+Nach einem Sturz bleibt die Strecke gleich.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
 Nach einem Sturz geht es am letzten Kontrollpunkt weiter.
@@ -36,7 +38,7 @@ weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 ## Testen
 
 Der Testfahrer plant voraus und muss ankommen, auch aus dem Stand ab jedem Kontrollpunkt. `vollgas` gibt am Boden immer Gas
-und tut in der Luft nichts: Ab Level 3 muss er scheitern, sonst ist das Level zu leicht.
+und tut in der Luft nichts: Ab Level 50 muss er scheitern, sonst ist das Level zu leicht.
 
 ```sh
 node test/bot.mjs level            # alle Level

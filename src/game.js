@@ -95,8 +95,10 @@
     prev = { x: b.x, y: b.y, a: b.a };
   };
   // again: weiter ab dem letzten Kontrollpunkt, wenn es einen gibt
+  // Ein neuer Start lost die Abschnitte neu aus, nach einem Sturz bleiben sie gleich.
+  let level = null;
   function fresh(again) {
-    const level = sel.mode === 'level' ? LEVELS[sel.i] : null;
+    if (!again) level = sel.mode === 'level' ? LEVELS.draw(sel.i, (Math.random() * 2 ** 31) >>> 0) : null;
     const back = again && sim.retry();
     if (back) sim = back;
     else {
@@ -1023,11 +1025,15 @@
 
   // ---- Menüs ----
   function levelList() {
-    $('list').innerHTML = WORLDS.map((w, n) => `<h3 style="--c:${w.a}">${w.name}</h3><div class="grid" style="--c:${w.a};--l:${w.low};--t:${w.top}">` +
-      LEVELS.map((l, i) => (l.world !== n ? '' :
-        `<button type="button" data-i="${i}" ${open(i) ? '' : 'disabled'} class="${prog[i] === 100 ? 'done' : ''}" style="--p:${prog[i] || 0}%"><span>${i + 1}. ${l.name}</span><small>` +
-        (!open(i) ? 'Noch gesperrt' : prog[i] === 100 ? 'Geschafft' : `${prog[i] || 0} %`) +
-        '</small></button>')).join('') + '</div>').join('');
+    const now = firstOpen();
+    $('list').innerHTML = WORLDS.map((w, n) => {
+      const own = LEVELS.map((l, i) => i).filter((i) => LEVELS[i].world === n);
+      return `<h3 style="--c:${w.a}">${w.name} <small>Level ${own[0] + 1} bis ${own[own.length - 1] + 1}</small></h3><div class="grid" style="--c:${w.a};--l:${w.low};--t:${w.top}">` +
+        own.map((i) => {
+          const state = !open(i) ? 'gesperrt' : prog[i] === 100 ? 'geschafft' : `${prog[i] || 0} %`;
+          return `<button type="button" data-i="${i}" ${open(i) ? '' : 'disabled'} class="${prog[i] === 100 ? 'done' : i === now ? 'now' : ''}" aria-label="Level ${i + 1}, ${state}" style="--p:${prog[i] || 0}%"><span>${i + 1}</span><small></small></button>`;
+        }).join('') + '</div>';
+    }).join('');
   }
   $('list').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -1039,6 +1045,7 @@
     b.addEventListener('click', () => {
       levelList();
       $('dLevels').showModal();
+      $('list').querySelector('.now')?.scrollIntoView({ block: 'center' });
     });
   }
   document.querySelector('.settings').addEventListener('click', () => $('dSettings').showModal());
