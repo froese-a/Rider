@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stunt-Prototyp</title>
+<meta name="claude:search" content="Spielbarer Prototyp eines Motorrad-Stuntspiels mit einem Finger, in Grautönen und 2D-Seitenansicht. Man hält zum Gasgeben, dreht in der Luft Rückwärtssaltos und muss sauber landen. Endlose Zufallsstrecke mit Rampen, Lücken, Loopings und brechenden Platten, dazu Regler für das Fahrgefühl. Ähnlich wie Rider, Arcade-Geschicklichkeitsspiel, Endless Runner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="start">
+<canvas id="game" aria-label="Spielfläche: tippen und halten zum Fahren"></canvas>
+<div class="hud">
+  <h1 id="title">Stunt-Prototyp</h1>
+  <div id="score">0</div>
+  <div id="mult"></div>
+  <div id="over" aria-live="polite"><strong id="why"></strong><span id="best"></span></div>
+  <p id="hint">Tippen und halten, um loszufahren</p>
+</div>
+<div id="foot"><button id="open" type="button">Fahrgefühl einstellen</button></div>
+<dialog id="panel" aria-labelledby="ph">
+  <h2 id="ph">Fahrgefühl einstellen</h2>
+  <div id="sliders"></div>
+  <label class="check" for="allPieces">Alle Bausteine sofort zeigen <input id="allPieces" type="checkbox"></label>
+  <dl id="stats"></dl>
+  <div class="row">
+    <button id="reset" type="button">Startwerte</button>
+    <button id="copy" type="button">Werte kopieren</button>
+    <button id="done" type="button">Fertig</button>
+  </div>
+</dialog>
+<script src="src/sim.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
