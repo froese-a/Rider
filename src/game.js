@@ -26,11 +26,30 @@
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith('rider.')) localStorage.removeItem(k);
   } catch { /* egal */ }
-  const load = (k, d) => {
-    try { return JSON.parse(localStorage.getItem(STORE + k)) ?? d; } catch { return d; }
+  // Der Fortschritt liegt in einem einzigen Eintrag, weil das Games-Konto genau einen abgleicht.
+  // Nur die Einstellungen (opts) bleiben auf dem Gerät.
+  const STAND = STORE + 'stand';
+  const konto = globalThis.GamesKonto; // kommt von der Games-Seite, fehlt zum Beispiel ohne Internet
+  const read = (k) => {
+    try { return JSON.parse(localStorage.getItem(k)); } catch { return null; }
   };
+  const write = (k, v) => {
+    if (konto?.ruht) return false;
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; }
+  };
+  let stand = read(STAND);
+  if (!stand) {
+    // Bis zum 29.12.2026 hatte jeder Wert einen eigenen Eintrag
+    const old = ['levels', 'best', 'hints', 'garage', 'sel'].filter((k) => read(STORE + k) !== null);
+    stand = Object.fromEntries(old.map((k) => [k, read(STORE + k)]));
+    if (old.length && write(STAND, stand)) for (const k of old) localStorage.removeItem(STORE + k);
+  }
+  const load = (k, d) => (k === 'opts' ? read(STORE + k) : stand[k]) ?? d;
   const save = (k, v) => {
-    try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch { /* egal */ }
+    if (k === 'opts') return write(STORE + k, v);
+    stand[k] = v;
+    // Das gewählte Level und die Tipps gehen mit, zählen aber nicht als neuer Fortschritt
+    if (write(STAND, stand) && k !== 'sel' && k !== 'hints') konto?.gespeichert();
   };
   const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...load('opts', {}) };
   let prog = load('levels', {}); // { Levelnummer ab 0: bester Fortschritt in Prozent, 100 = geschafft }
@@ -1221,6 +1240,32 @@
   resize();
   home();
   requestAnimationFrame(frame);
+
+  // ---- Games-Konto: eine Anmeldung für alle Spiele, siehe README im Repository Games ----
+  if (konto) {
+    $('konto').hidden = false;
+    $('konto').addEventListener('click', () => konto.oeffne());
+    konto.spiel({
+      id: 'neon-stunt',
+      schluessel: STAND,
+      beschreibe: (s) => {
+        const n = Object.values(s.levels || {}).filter((p) => p === 100).length;
+        const g = s.garage?.gems || 0;
+        return `${n} Level geschafft, ${g.toLocaleString('de-DE')} ${g === 1 ? 'Diamant' : 'Diamanten'}`;
+      },
+      lohnt: (s) => Object.keys(s.levels || {}).length > 0 || s.best > 0 || s.garage?.gems > 0 || s.garage?.points > 0,
+      beiAenderung: () => {
+        const name = konto.angemeldet();
+        $('konto').textContent = name || 'Anmelden';
+        $('konto').setAttribute('aria-label', name ? 'Games-Konto: ' + name : 'Bei Games anmelden');
+        // Läuft das Spiel jetzt woanders, kommt ein Fenster. Offene Dialoge lägen darüber.
+        if (konto.ruht) {
+          pause();
+          for (const d of document.querySelectorAll('dialog[open]')) d.close();
+        }
+      },
+    });
+  }
   // Zugriff für den Browser-Test
   globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, get garage() { return garage; }, choose, start, showGems };
 }
