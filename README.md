@@ -35,6 +35,15 @@ Nach einem Sturz geht es am letzten Kontrollpunkt weiter.
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
 weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 
+## Spielstand und Games-Konto
+
+Level, Rekord, Edelsteine und Garage liegen zusammen in einem Eintrag im Browser (`rider2.stand`). Mit dem
+Games-Konto liegen sie zusätzlich im Konto und gelten auf jedem Gerät. Das Spiel lädt dafür `../Games/konto/konto.js`
+von der [Games-Seite](https://github.com/froese-a/Games). Fehlt die Datei, zum Beispiel im Claude-Artifact, gibt es
+keinen Konto-Knopf und alles bleibt im Browser. Die Einstellungen bleiben immer auf dem Gerät.
+
+Ein neuer Name in `STORE` setzt nur Spieler ohne Konto zurück. Angemeldete bekommen ihren Stand aus dem Konto wieder.
+
 ## Testen
 
 Der Testfahrer plant voraus und muss ankommen, auch aus dem Stand ab jedem Kontrollpunkt. `vollgas` gibt am Boden immer Gas
