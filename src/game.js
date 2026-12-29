@@ -125,7 +125,6 @@
     if (back) sim = back;
     else {
       sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
-      if (again && level && tries > 4) sim.t = Math.random() * 6; // siehe retry in sim.js
       setWorld(level ? level.world : 0);
       time = 0;
     }
@@ -1003,7 +1002,7 @@
       st.dx += st.vx * lag;
       st.dy += st.vy * lag;
     }
-    sim.t += lag;
+    sim.mx += sim.mv * lag;
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
     drawSaws(left, right);
@@ -1012,7 +1011,7 @@
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);
 
     for (const [st, ang, dx, dy] of held) Object.assign(st, { ang, dx, dy });
-    sim.t -= lag;
+    sim.mx -= sim.mv * lag;
     drawGems(left, right);
     const hot = sim.mult > 2 || boosting ? pal.b : pal.a;
     const line = [];

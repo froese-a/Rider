@@ -23,6 +23,9 @@
   const TURBO = 29;
   const CHASE = 0.97; // Bruchwelle auf den Platten, als Anteil am Höchsttempo
   const FLAP_LEAD = 1.25; // Sekunden vor dem Motorrad, in denen eine Brücke aufklappt
+  // Sägen, Schaukeln, Aufzüge und Stufen bewegen sich mit dem Motorrad, nicht mit
+  // der Uhr: Bei der Ankunft stehen sie immer gleich, egal wie schnell man fährt.
+  const PACE = 17; // so viel Strecke entspricht einer Sekunde Bewegung
   const FLIP_POINTS = [0, 2, 5, 10];
 
   // Kürzel, Freischaltung im Endlosmodus (Punkte), schwer = zählt für die Atempause
@@ -134,6 +137,13 @@
         const q = f(a0 + (a1 - a0) * t);
         return [q[0] - o[0], q[1] - o[1]];
       });
+    }
+    // Pendelnde Säge auf der Flugbahn eines Sprungs mit Tempo v, dx hinter der Kante.
+    // off: Abstand zur Flugbahn bei der Ankunft. 0 = genau im Weg.
+    cross(dx, slope, v, g, rad, off, amp, w) {
+      const y = CG + slope * dx - (g * dx * dx * (1 + slope * slope)) / (2 * v * v);
+      this.saws.push({ x: this.x + dx, y: this.y + y + off, r: rad, amp, w, ph: 0 });
+      return this;
     }
     // Merkt die Punkte ab hier als Looping (für Haftung und Darstellung)
     loopFrom(a) {
@@ -253,8 +263,13 @@
       const h = 2 + r() * 0.6;
       const w = 12 + r() * 4 + d * 5;
       const drop = 1 + r() * 2;
-      p.flat(d > 0.35 ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.95, q.gravity, 4).cut();
-      if (d > 0.35) p.saw(14, 2.5, 1.2 + d * 0.5, 8.5 - d, 1.3 + d * 0.5, r() * TAU);
+      // Später steht eine Säge an der Flugbahn: mal muss man schnell, mal langsamer sein.
+      const saw = d > 0.3;
+      const slow = saw && w < 17.5 && r() < 0.25 + d * 0.3;
+      if (slow) p.set({ mark: 'slow' });
+      p.flat(saw ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * (slow ? 0.8 : 0.95), q.gravity, 4).cut();
+      const rad = 1.1 + d * 0.4;
+      if (saw) p.cross(13, 0.55, q.vmax, q.gravity, rad, slow ? 0.9 : r() < 0.6 ? -rad - 1.5 : rad + 1.4, 5, 1.2 + d * 0.4);
       p.move(w, -drop).runout(10, 2);
       p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
@@ -354,7 +369,7 @@
       const h = 5 + r();
       const w = 26 + d * 6;
       p.flat(7).cut().set({ boost: true }).ramp(h * 2.6, h).cut();
-      if (d > 0.32) p.saw(30, 10.5, 1.4 + d * 0.8, 9 - d * 2, 1.2 + d * 0.4, r() * TAU);
+      if (d > 0.32) p.cross(30, 0.77, 29, 15, 1.3 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.6 + d * 0.3), 6, 1.2 + d * 0.4);
       p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 29) - w - 14).cut();
     },
     stufen(p, r, d) {
@@ -380,7 +395,7 @@
       const n = 2 + Math.round(r() * 0.8 + d * 2);
       const up = 0.87;
       const cap = 17 + Math.max(0, d - 0.25) * (0.4 + r() * 2.4);
-      const amp = Math.max(0, d - 0.25) * 1.7;
+      const amp = Math.max(0, d - 0.25) * 1.2;
       p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, up).cut();
       for (let i = 0; i < n; i++) {
         p.arc(1.15, 17, 15, 3);
@@ -388,16 +403,22 @@
         p.move(15, -0.8).set({ slab: true, arc: true, cap, min: 16.5, mv }).bend(8.6 + r() * 0.8, -0.92, up).cut();
       }
       p.arc(1.15, 17, 15, 3);
-      p.move(10, -5).runout(12, 3).flat(20).cut();
+      p.move(8, -5).runout(12, 3).flat(22).cut();
     },
     saege(p, r, d) {
       const h = 4;
-      p.flat(d > 0.28 ? 34 : 16).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      const saw = d > 0.25;
+      const slow = saw && r() < 0.25 + d * 0.35;
+      if (slow) p.set({ mark: 'slow' });
+      p.flat(saw ? 34 : 16).cut();
+      if (!saw) p.set({ boost: 21 });
+      p.ramp(h * 2.67, h).arc(0.75, slow ? 18 : 21, 15, 4).cut();
       const amp = Math.max(0, d - 0.2) * 1.2;
       p.saw(7, -1.6 - amp, 3, amp, 2.4, r() * TAU).saw(15.5, -3.2 - amp, 3, amp, 2.4, r() * TAU);
-      // Eine dritte Säge pendelt durch die Flugbahn: den richtigen Moment abwarten.
-      if (d > 0.28) p.saw(17, 5.5, 1.3 + d * 0.5, 8.5 - d, 1.4 + d * 0.5, r() * TAU);
-      p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
+      // Eine dritte Säge steht an der Flugbahn. Im Weg heißt: langsamer abspringen.
+      const rad = 1.2 + d * 0.5;
+      if (saw) p.cross(16, 0.75, 21.5, 15, rad, slow ? 1 : r() < 0.6 ? -rad - 1.6 : rad + 1.5, 5, 1.3 + d * 0.4);
+      p.move(slow ? 18 : 20 + d * 3, -3.5).runout(12, 3).flat(22).cut();
     },
     roehre(p, r, d) {
       // Steil nach oben, dann dreht sich ein Balken unter das Motorrad.
@@ -470,7 +491,7 @@
       p.move(3.3, -3.3 * Math.tan(a) - 0.3);
       arc().bend(R, -a, 1.1).cut();
       p.arc(1.9, 19, 15, 4);
-      if (d > 0.35) p.saw(14, 14, 0.9 + d * 0.7, 7, 1.4 + d * 0.5, r() * TAU);
+      if (d > 0.3) p.cross(13, 1.96, 23, 15, 0.9 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.4 + d * 0.4), 5, 1.4 + d * 0.4);
       p.move(20 + d, -0.5);
       arc({ open: false }).bend(10, -1, 0).flat(4).cut();
       p.flat(16).cut();
@@ -482,8 +503,8 @@
       p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, 0.87).cut();
       for (let i = 0; i < n; i++) {
         p.arc(1.15, 17, 15, 3);
-        p.move(17, -0.6 + (r() - 0.5) * 1.4);
-        const R = 8 - d * 0.4;
+        p.move(15, -0.6 + (r() - 0.5) * 1.4);
+        const R = 9.5 - d * 0.5;
         const turn = 0.75;
         // in der Endlage 0.87 am Ende; gebaut wird die Startlage
         const a = -0.95;
@@ -511,7 +532,7 @@
       for (let i = 0; i < n; i++) {
         p.set({ boost: 19, slab: i > 0 }).flat(2).bend(5, 0, up).cut();
         for (const t of [0.5, 0.9, 1.4]) p.gems.push({ x: p.x + 6.6 * t, y: p.y + CG + 17.8 * t - 7.5 * t * t });
-        if (d > 0.35) p.saw(1.5, 13.5, 1.2 + d * 0.5, 2 + d * 1.6, 1.2 + d * 0.6, r() * TAU);
+        if (d > 0.35) p.saw(8, 16.6 + d * 0.4, 1.2 + d * 0.5, 2, 1.2 + d * 0.6);
         p.move(6.5, 6 - d * 0.6).set({ slab: true, ...(i === n - 1 ? { cap: 15, min: 13.5 } : {}) }).flat(i === n - 1 ? 21 - d * 3 : 12 - d * 2).cut();
       }
       p.move(10, -8).set({ slab: true, arc: true }).bend(14, -1, 0).flat(3).cut().flat(16).cut();
@@ -522,18 +543,16 @@
       p.flat(d > 0.25 ? 26 : 12).cut().set({ cap: 13 + d }).flat(8).cut();
       p.move(8.5, -7).set({ slab: true, arc: true }).bend(R, -1.3, 0.9).cut();
       p.arc(1.26, 21, 15, 5);
-      if (d > 0.25) p.saw(14, 9, 0.9 + d * 0.6, 8, 1.6 + d * 0.5, r() * TAU);
+      if (d > 0.25) p.cross(14, 1.26, 22, 15, 0.9 + d * 0.6, (r() < 0.6 ? -1 : 1) * (3.3 + d * 0.3), 5, 1.4 + d * 0.4);
       p.move(19 + d * 3, -5).runout(12, 3).flat(22).cut();
     },
     kreisel(p, r, d) {
       // Zwei Sägen kreisen in der Flugbahn. Den Moment abpassen und hindurch.
       const h = 4;
-      p.flat(30).cut().set({ boost: 21 }).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
-      const ph = r() * TAU;
-      const n = d > 0.75 ? 3 : 2;
-      for (let i = 0; i < n; i++) {
-        p.saws.push({ x: p.x + 14, y: p.y + 5.9, r: 0.7 + d * 0.5, amp: 0, orb: 5, w: 1.7 + d * 0.5, ph: ph + (i / n) * TAU });
-      }
+      p.set({ mark: 'fast' }).flat(26).cut().flat(4).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      // Bei der Ankunft steht eine Säge oben und eine unten.
+      const ph = Math.PI / 2 + (r() - 0.5) * (0.3 + d * 0.15);
+      for (const k of [0, Math.PI]) p.saws.push({ x: p.x + 13, y: p.y + 6.2, r: 0.9 + d * 0.5, amp: 0, orb: 5, w: 1.7 + d * 0.5, ph: ph + k });
       p.move(20 + d * 3, -3.5).runout(12, 3).flat(20).cut();
     },
     kontrolle(p) {
@@ -569,6 +588,8 @@
       this.penY = 0;
       this.low = 0;
       this.t = 0;
+      this.mx = 0; // Position, an der die Bewegungen hängen, und ihr Tempo
+      this.mv = 0;
       this.score = 0;
       this.mult = 1;
       this.nextPiece = 1;
@@ -628,10 +649,6 @@
       if (!this.saved) return null;
       const s = this.saved.clone(true);
       s.saved = this.saved;
-      // Nach mehreren Stürzen laufen die beweglichen Teile anders versetzt, damit
-      // man nicht an einem ungünstigen Takt hängen bleibt.
-      this.saved.fails = (this.saved.fails || 0) + 1;
-      if (this.saved.fails > 4) s.t += Math.random() * 6;
       return s;
     }
 
@@ -765,6 +782,8 @@
     // ---- Bewegliche Bausteine ----
     moveStrips() {
       const b = this.b;
+      this.mv = (b.cx - this.mx) / DT;
+      this.mx = b.cx;
       while (this.strips[this.low] && this.strips[this.low].x1 < b.x - 50) this.low++;
       for (let i = this.low; i < this.strips.length; i++) {
         const st = this.strips[i];
@@ -773,8 +792,9 @@
         const m = st.mv;
         if (!m) continue;
         if (m.type === 'lift' || m.type === 'slide') {
-          const o = m.amp * Math.sin(m.w * this.t + m.ph);
-          const v = m.amp * m.w * Math.cos(m.w * this.t + m.ph);
+          const a = this.phase(m, st.x0);
+          const o = m.amp * Math.sin(a);
+          const v = (m.amp * m.w * Math.cos(a) * this.mv) / PACE;
           if (m.type === 'lift') [st.dy, st.vy] = [o, v];
           else [st.dx, st.vx] = [o, v];
         } else if (m.type === 'flap') {
@@ -818,8 +838,9 @@
             st.ang += st.va * DT;
           }
         } else if (m.type === 'swing') {
-          st.ang = m.amp * Math.sin(m.w * this.t + m.ph);
-          st.va = m.amp * m.w * Math.cos(m.w * this.t + m.ph);
+          const a = this.phase(m, st.x0);
+          st.ang = m.amp * Math.sin(a);
+          st.va = (m.amp * m.w * Math.cos(a) * this.mv) / PACE;
         } else if (m.type === 'kick') {
           if (st.mt < 0) continue;
           st.mt += DT;
@@ -862,9 +883,13 @@
       st.ang += st.va * DT;
     }
 
+    // ph ist die Stellung in dem Moment, in dem das Motorrad bei x ankommt.
+    phase(m, x) {
+      return (m.w * (this.mx - x)) / PACE + m.ph;
+    }
     // Lage einer Säge: pendelt auf und ab oder kreist mit Abstand orb
     sawAt(w) {
-      const a = w.w * this.t + w.ph;
+      const a = this.phase(w, w.x);
       return w.orb ? { x: w.x + w.orb * Math.cos(a), y: w.y + w.orb * Math.sin(a) } : { x: w.x, y: w.y + w.amp * Math.sin(a) };
     }
 

@@ -60,7 +60,6 @@ function guess(sim) {
   const k = 1 + gauss() * 0.07;
   c.b.v *= k;
   c.b.vx *= k;
-  c.t += gauss() * 0.15;
   return c;
 }
 
@@ -115,7 +114,7 @@ if (what === 'level') {
       }
       return null;
     };
-    let p = reach((n) => Object.assign(new Sim(1, { level }), { t: n > 4 ? Math.random() * 6 : 0 }));
+    let p = reach(() => new Sim(1, { level }));
     let most = p ? p.tries : 99;
     let bad = 0;
     while (p && !p.sim.won) {
@@ -143,7 +142,6 @@ if (what === 'level') {
       let dead = 0;
       for (let i = 0; i < N; i++) {
         const sim = new Sim(1, { level: { track: 'H' + key + 'H', d, seed: 100 + i } });
-        sim.t = Math.random() * 20;
         if (!ride(sim, 'perfekt', 45, null, Infinity, !exact).sim.won) dead++;
       }
       return dead / N;
