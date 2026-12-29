@@ -6,6 +6,7 @@
   const DEG = Math.PI / 180;
   const DT = 1 / 120;
   const WB = 1.4; // Radstand
+  const CG = 0.8; // Mittelpunkt von Motorrad und Fahrer über der Fahrbahn, Drehpunkt in der Luft
   const HEAD = 1.35; // Höhe des Helms über der Fahrbahn
   const STEP = 0.25; // Punktabstand auf der Strecke
   const SLAB = 1.2; // Kantenhöhe, an der man zerschellt
@@ -14,7 +15,7 @@
   const DEFAULTS = {
     engine: 13, // Beschleunigung am Boden
     vmax: 15, // Höchsttempo aus eigener Kraft
-    gravity: 14,
+    gravity: 6,
     spin: 8.5, // maximale Drehgeschwindigkeit in der Luft
     tolerance: 55, // größte Schräglage in Grad, die noch gelingt
     allPieces: false, // Bausteine sofort freischalten
@@ -120,23 +121,34 @@
     }
   }
 
+  // So weit fliegt, wer mit vollem Tempo über eine Rampe springt.
+  const reach = (q, slope, drop) => {
+    const v = q.vmax + 1;
+    const vy = v * Math.sin(Math.atan(slope));
+    return v * Math.cos(Math.atan(slope)) * (vy + Math.sqrt(vy * vy + 2 * q.gravity * drop)) / q.gravity;
+  };
+
   const PIECES = {
     start(p) {
       p.flat(20).cut(true);
     },
-    huegel(p, r, d) {
-      const drop = 2.4 + r() * 2 + r() * d * 15;
+    huegel(p, r, d, q) {
+      const drop = 2.4 + r() * 2 + (r() * d * 15 * q.gravity) / 14;
       p.flat(5);
       if (r() < 0.75) p.hill(13 + r() * 4, 1.2 + r() * 0.8);
       p.flat(3);
       const h = 2.4 + r() * 1.3;
-      p.ramp(h * (2.9 + r() * 0.5), h).cut(false, 0, -drop);
-      p.runout(7, 1.5).flat(10 + drop).cut(true);
+      const k = 2.9 + r() * 0.5;
+      p.ramp(h * k, h).cut(false, 0, -drop);
+      p.runout(7, 1.5).flat(Math.max(10 + drop, reach(q, 2 / k, drop) - 7)).cut(true);
     },
-    luecke(p, r, d) {
+    luecke(p, r, d, q) {
       const h = 1.6 + r() * 0.5;
-      p.flat(14).ramp(h * 4, h).cut(false, 5.5 + r() * 1.5 + d * 1.5, -0.6 - r() * 1.2);
-      p.runout(8, 1.6).flat(12).cut(true);
+      // Bei wenig Schwerkraft fliegt man weiter, also wächst die Lücke mit.
+      const w = (5.5 + r() * 1.5 + d * 1.5) * clamp(Math.sqrt(14 / q.gravity), 0.9, 1.6);
+      const drop = 0.6 + r() * 1.2;
+      p.flat(14).ramp(h * 4, h).cut(false, w, -drop);
+      p.runout(8, 1.6).flat(Math.max(12, reach(q, 0.5, drop) - w - 8)).cut(true);
     },
     looping(p, r) {
       p.flat(16).loop(2.8 + r() * 0.5, 3).flat(9).cut(true);
@@ -171,7 +183,7 @@
       this.flipsTotal = 0;
       this.b = {
         ground: true, strip: 0, s: 14, v: 0, tilt: 0, tiltV: 0,
-        x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0,
+        x: 0, y: 0, cx: 0, cy: 0, a: 0, vx: 0, vy: 0, w: 0,
         rot: 0, air: 0, grace: 0, graceStrip: -1, load: 0,
       };
       this.add('start');
@@ -193,7 +205,7 @@
 
     add(type) {
       const pen = new Pen(this.penX, this.penY);
-      PIECES[type](pen, this.rand, clamp(this.score / 80, 0, 1));
+      PIECES[type](pen, this.rand, clamp(this.score / 80, 0, 1), this.tune);
       this.strips.push(...pen.strips);
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
@@ -264,6 +276,15 @@
       b.x = x;
       b.y = y;
       b.a = b.a + wrap(h + b.tilt - b.a);
+      b.cx = x - Math.sin(b.a) * CG;
+      b.cy = y + Math.cos(b.a) * CG;
+    }
+
+    // In der Luft bewegt sich der Mittelpunkt, die Räder kreisen um ihn.
+    follow() {
+      const b = this.b;
+      b.x = b.cx + Math.sin(b.a) * CG;
+      b.y = b.cy - Math.cos(b.a) * CG;
     }
 
     emit(type, data) {
@@ -348,8 +369,9 @@
         } else {
           b.s = st.len;
           this.takeoff(true);
-          b.x += b.vx * DT;
-          b.y += b.vy * DT;
+          b.cx += b.vx * DT;
+          b.cy += b.vy * DT;
+          this.follow();
           return;
         }
       } else if (b.s < 0) {
@@ -396,6 +418,9 @@
     // Berührt ein Punkt eine Fahrbahn von ihrer befahrbaren Seite aus?
     touch(x, y) {
       const b = this.b;
+      // Tempo dieses Punkts, einschließlich der Drehung um den Mittelpunkt
+      const pvx = b.vx - b.w * (y - b.cy);
+      const pvy = b.vy + b.w * (x - b.cx);
       for (let k = 0; k < this.strips.length; k++) {
         const st = this.strips[k];
         if (st.gone || x < st.x0 - 0.1 || x > st.x1 + 0.1) continue;
@@ -415,7 +440,7 @@
           const nx = -ey / l;
           const ny = ex / l;
           const d = px * nx + py * ny;
-          const vn = b.vx * nx + b.vy * ny;
+          const vn = pvx * nx + pvy * ny;
           if (d < 0 && vn < 0 && d - vn * DT > -0.4) {
             return { strip: k, s: a.s + u * l, h: a.h + (c.h - a.h) * u };
           }
@@ -430,9 +455,9 @@
       b.air += DT;
       b.grace -= DT;
       b.vy -= g * DT;
-      b.x += b.vx * DT;
-      b.y += b.vy * DT;
-      const floor = this.below(b.x, b.y);
+      b.cx += b.vx * DT;
+      b.cy += b.vy * DT;
+      const floor = this.below(b.cx, b.cy);
       if (hold) {
         b.w = Math.min(spin, b.w + spin * 2.4 * DT);
       } else {
@@ -443,6 +468,7 @@
       }
       b.a += b.w * DT;
       b.rot += b.w * DT;
+      this.follow();
 
       const c = Math.cos(b.a);
       const n = Math.sin(b.a);
@@ -516,5 +542,5 @@
     }
   }
 
-  globalThis.RiderSim = { Sim, DEFAULTS, DT, WB, HEAD, UNLOCK, TAU, wrap, clamp };
+  globalThis.RiderSim = { Sim, DEFAULTS, DT, WB, CG, HEAD, UNLOCK, TAU, wrap, clamp };
 }

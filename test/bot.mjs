@@ -37,7 +37,7 @@ function ride(seed, mode) {
       flight = 0;
     }
     // Schwächster Fall: jeder Baustein beginnt fast aus dem Stand.
-    if (mode === 'langsam' && b.ground && sim.nextPiece !== piece) {
+    if (mode === 'langsam' && b.ground && sim.nextPiece !== piece && b.x < sim.pieces[sim.nextPiece].x0 + 3) {
       piece = sim.nextPiece;
       b.v = 1;
     }

@@ -1,6 +1,6 @@
 // Darstellung, Eingabe und Testwerte. Die Regeln stehen in sim.js.
 {
-  const { Sim, DEFAULTS, DT, WB, TAU, clamp } = globalThis.RiderSim;
+  const { Sim, DEFAULTS, DT, WB, CG, TAU, clamp } = globalThis.RiderSim;
   const $ = (id) => document.getElementById(id);
   const canvas = $('game');
   const ctx = canvas.getContext('2d');
@@ -28,7 +28,8 @@
   const save = (k, v) => {
     try { localStorage.setItem('rider.' + k, JSON.stringify(v)); } catch { /* egal */ }
   };
-  const tune = { ...DEFAULTS, ...load('tune', {}) };
+  // tune2: Startwerte vom 29.12. (Schwerkraft 6), ältere Reglerwerte gelten nicht mehr.
+  const tune = { ...DEFAULTS, allPieces: !!load('tune', {}).allPieces, ...load('tune2', {}) };
   let best = load('best', 0);
   let hintStep = load('hints', 0);
   const stats = { runs: 0, ends: 0, time: 0, waits: [] };
@@ -152,7 +153,7 @@
   }
   function float(text, size) {
     floats = floats.slice(-2);
-    floats.push({ text, size, x: sim.b.x, y: sim.b.y + 2.2, t: 0 });
+    floats.push({ text, size, x: sim.b.cx, y: sim.b.cy + 1.4, t: 0 });
   }
   function handle(e) {
     const b = sim.b;
@@ -177,7 +178,7 @@
       stats.ends++;
       stats.time += sim.t;
       shake = calm ? 0 : 0.5;
-      burst(b.x, b.y + 0.5, 34, 8, true);
+      burst(b.cx, b.cy, 34, 8, true);
       newBest = sim.score > best;
       if (newBest) save('best', (best = sim.score));
       $('why').textContent = REASONS[e.reason];
@@ -241,13 +242,13 @@
     }
     // Kamera: weiter weg bei Tempo und Höhe, Blick nach vorn.
     const speed = b.ground ? Math.abs(b.v) : Math.hypot(b.vx, b.vy);
-    const f = sim.below(b.x, b.y);
-    const high = f && !b.ground ? Math.min(9, b.y - f.y) : 0;
+    const f = sim.below(b.cx, b.cy);
+    const high = f && !b.ground ? clamp(b.cy - CG - f.y, 0, 9) : 0;
     const e = (k) => 1 - Math.exp(-k * dt);
     if (!sim.dead) {
       cam.w += (15.5 + speed * 0.32 + high * 0.7 - cam.w) * e(1.8);
-      cam.x += (b.x + cam.w * 0.24 - cam.x) * e(9);
-      cam.y += (b.y + 1.5 - high * 0.35 - cam.y) * e(b.ground ? 5 : 7);
+      cam.x += (b.cx + cam.w * 0.24 - cam.x) * e(9);
+      cam.y += (b.cy - CG + 1.5 - high * 0.35 - cam.y) * e(b.ground ? 5 : 7);
     }
   }
 
@@ -495,7 +496,7 @@
   const SLIDERS = [
     ['engine', 'Motorkraft', 9, 20, 0.5],
     ['vmax', 'Höchsttempo', 11, 20, 0.5],
-    ['gravity', 'Schwerkraft', 9, 17, 0.5],
+    ['gravity', 'Schwerkraft', 4, 17, 0.5],
     ['spin', 'Drehtempo', 5, 13, 0.5],
     ['tolerance', 'Nachsicht bei Landung (Grad)', 20, 80, 5],
   ];
@@ -510,7 +511,7 @@
     $('allPieces').checked = tune.allPieces;
   }
   const saveTune = () => {
-    save('tune', tune);
+    save('tune2', tune);
     showTune();
   };
   for (const [k] of SLIDERS) $(k).addEventListener('input', () => { tune[k] = +$(k).value; saveTune(); });
