@@ -37,7 +37,7 @@ weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 
 ## Spielstand und Games-Konto
 
-Level, Rekord, Edelsteine und Garage liegen zusammen in einem Eintrag im Browser (`rider2.stand`). Mit dem
+Level, Rekord, Punkte, Diamanten und Garage liegen zusammen in einem Eintrag im Browser (`rider2.stand`). Mit dem
 Games-Konto liegen sie zusätzlich im Konto und gelten auf jedem Gerät. Das Spiel lädt dafür `../Games/konto/konto.js`
 von der [Games-Seite](https://github.com/froese-a/Games). Fehlt die Datei, zum Beispiel im Claude-Artifact, gibt es
 keinen Konto-Knopf und alles bleibt im Browser. Die Einstellungen bleiben immer auf dem Gerät.
@@ -59,3 +59,9 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Grüne Pfeile beschleunigen.
 Rot sind Sägen und Stacheln: Berühren heißt Sturz.
+
+## Punkte und Diamanten
+
+Punkte aus jeder Fahrt sammeln sich auf einem Konto. Im Shop kosten 25 Punkte einen Diamanten (`RATE` in
+`src/game.js`). Dazu kommen Diamanten auf der Strecke und 10 für jedes erstmals geschaffte Level.
+Die Preise der Bikes und Leuchtspuren stehen in `src/bikes.js`.

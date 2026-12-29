@@ -51,20 +51,21 @@
     // Das gewählte Level und die Tipps gehen mit, zählen aber nicht als neuer Fortschritt
     if (write(STAND, stand) && k !== 'sel' && k !== 'hints') konto?.gespeichert();
   };
-  const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, all: false, ...load('opts', {}) };
+  const opts = { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...load('opts', {}) };
   let prog = load('levels', {}); // { Levelnummer ab 0: bester Fortschritt in Prozent, 100 = geschafft }
   let best = load('best', 0);
   let hintStep = load('hints', 0);
-  const NEW_GARAGE = { gems: 0, bikes: [0], trails: [0], bike: 0, trail: 0 };
+  const NEW_GARAGE = { gems: 0, points: 0, bikes: [0], trails: [0], bike: 0, trail: 0 };
   let garage = { ...NEW_GARAGE, ...load('garage', {}) };
-  const LEVEL_GEMS = 50; // Edelsteine für jedes erstmals geschaffte Level
-  const open = (i) => i === 0 || opts.all || prog[i - 1] === 100;
+  const RATE = 25; // so viele Punkte kostet ein Diamant
+  const LEVEL_GEMS = 10; // Diamanten für jedes erstmals geschaffte Level
+  const open = (i) => i === 0 || prog[i - 1] === 100;
   const firstOpen = () => {
     const i = LEVELS.findIndex((_, n) => prog[n] !== 100);
     return i < 0 ? LEVELS.length - 1 : i;
   };
   let sel = load('sel', { mode: 'level', i: firstOpen() });
-  if (!LEVELS[sel.i]) sel = { mode: 'level', i: 0 };
+  if (!LEVELS[sel.i] || !open(sel.i)) sel = { ...sel, i: firstOpen() };
 
   // ---- Zustand ----
   let sim;
@@ -92,11 +93,13 @@
   let fade = null; // { from, t } beim Wechsel der Farbwelt
   let pal = WORLDS[0];
   const cam = { x: 0, y: 0, w: 20 };
-  let banked = 0; // schon gutgeschriebene Edelsteine dieser Fahrt
+  let banked = 0; // schon gutgeschriebene Diamanten dieser Fahrt
+  let bankedScore = 0; // ebenso Punkte
   let tries = 1;
   let time = 0;
 
   function setMode(m) {
+    if (m !== 'ride') floats = [];
     mode = m;
     document.body.className = m + ' ' + sel.mode;
   }
@@ -127,6 +130,8 @@
     }
     tries = again ? tries + 1 : 1;
     banked = sim.gemsGot;
+    bankedScore = sim.score;
+    round = { gems: 0, points: 0 };
     parts = [];
     floats = [];
     trail = [];
@@ -154,14 +159,25 @@
     $('mEndless').setAttribute('aria-pressed', sel.mode === 'endless');
     save('sel', sel);
   }
-  const showGems = () => { for (const e of document.querySelectorAll('.gems b')) e.textContent = garage.gems; };
+  const num = (n) => n.toLocaleString('de-DE');
+  const showGems = () => {
+    for (const e of document.querySelectorAll('.gems b')) e.textContent = num(garage.gems);
+    for (const e of document.querySelectorAll('.points b')) e.textContent = num(garage.points);
+  };
+  // Schreibt gut, was seit dem letzten Mal dazugekommen ist. round: für die Anzeige am Ende
+  let round = { gems: 0, points: 0 };
   function earn(extra) {
-    const n = sim.gemsGot - banked + extra;
+    const gems = sim.gemsGot - banked + extra;
+    const points = sim.score - bankedScore;
     banked = sim.gemsGot;
-    garage.gems += n;
+    bankedScore = sim.score;
+    garage.gems += gems;
+    garage.points += points;
+    round.gems += gems;
+    round.points += points;
     save('garage', garage);
     showGems();
-    $('got').innerHTML = n ? GEM + `<b>+${n}</b>` : '';
+    $('got').innerHTML = (round.points ? `<b>+${num(round.points)}</b> Punkte` : '') + (round.gems ? ` ${GEM}<b>+${round.gems}</b>` : '');
   }
   function start(again) {
     if (mode !== 'home') fresh(again);
@@ -1069,7 +1085,7 @@
   }
   document.querySelector('.settings').addEventListener('click', () => $('dSettings').showModal());
   for (const b of document.querySelectorAll('.close')) b.addEventListener('click', () => b.closest('dialog').close());
-  for (const [id, k] of [['oSound', 'sound'], ['oCalm', 'calm'], ['oAll', 'all']]) {
+  for (const [id, k] of [['oSound', 'sound'], ['oCalm', 'calm']]) {
     $(id).checked = opts[k];
     $(id).addEventListener('change', () => {
       opts[k] = $(id).checked;
@@ -1088,7 +1104,6 @@
     prog = {};
     best = hintStep = 0;
     garage = { ...NEW_GARAGE, bikes: [0], trails: [0] };
-    opts.all = $('oAll').checked = false;
     for (const [k, v] of [['levels', prog], ['best', 0], ['hints', 0], ['garage', garage], ['opts', opts]]) save(k, v);
     sel = { mode: 'level', i: 0 };
     $('dSettings').close();
@@ -1143,13 +1158,13 @@
     const item = goods()[pick];
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     $('shop').innerHTML = goods().map((q, i) => `<button type="button" data-i="${i}" aria-pressed="${i === pick}"><canvas></canvas><span>${q.name}</span><small>` +
-      (garage[active()] === i ? 'Aktiv' : own.includes(i) ? 'Gekauft' : GEM + q.price) + '</small></button>').join('');
+      (garage[active()] === i ? 'Aktiv' : own.includes(i) ? 'Gekauft' : GEM + num(q.price)) + '</small></button>').join('');
     document.querySelectorAll('#shop canvas').forEach((c, i) => stage(c, tab === 'bikes' ? i : garage.bike, tab === 'trails' ? i : 0, false));
     const buy = $('buy');
     const have = own.includes(pick);
     buy.disabled = have ? garage[active()] === pick : garage.gems < item.price;
     buy.innerHTML = have ? (garage[active()] === pick ? 'Ausgewählt' : 'Auswählen')
-      : garage.gems < item.price ? `Es fehlen noch ${item.price - garage.gems} ${GEM}` : `Kaufen für ${item.price} ${GEM}`;
+      : garage.gems < item.price ? `Es fehlen noch ${num(item.price - garage.gems)} ${GEM}` : `Kaufen für ${num(item.price)} ${GEM}`;
     showGems();
   }
   function spin() {
@@ -1157,8 +1172,9 @@
     stage($('show'), tab === 'bikes' ? pick : garage.bike, tab === 'trails' ? pick : garage.trail, true);
     requestAnimationFrame(spin);
   }
-  for (const b of document.querySelectorAll('.garage')) {
+  for (const b of [...document.querySelectorAll('.garage'), $('toGarage')]) {
     b.addEventListener('click', () => {
+      $('dShop').close();
       pick = garage[active()];
       $('dGarage').showModal();
       showGarage();
@@ -1191,6 +1207,35 @@
     showGarage();
   });
 
+  // ---- Shop: Punkte gegen Diamanten ----
+  function showShop() {
+    const all = Math.floor(garage.points / RATE);
+    for (const e of document.querySelectorAll('.rate')) if (!e.textContent) e.textContent = `${RATE} Punkte = 1 Diamant`;
+    $('deals').innerHTML = [1, 10, 50, 0].map((n) => {
+      const k = n || all;
+      const off = !k || k * RATE > garage.points;
+      return `<button type="button" data-n="${k}" ${off ? 'disabled' : ''}><b>${GEM}${n ? n : 'Alles tauschen'}</b><span>${n || all ? num(k * RATE) + ' Punkte' + (n ? '' : ` für ${num(all)}`) : 'Noch zu wenig Punkte'}</span></button>`;
+    }).join('');
+    showGems();
+  }
+  for (const b of [...document.querySelectorAll('.shop'), $('toShop')]) {
+    b.addEventListener('click', () => {
+      $('dGarage').close();
+      showShop();
+      $('dShop').showModal();
+    });
+  }
+  $('deals').addEventListener('click', (e) => {
+    const n = +(e.target.closest('button')?.dataset.n || 0);
+    if (!n || n * RATE > garage.points) return;
+    audio.unlock();
+    garage.points -= n * RATE;
+    garage.gems += n;
+    save('garage', garage);
+    audio.star(1);
+    showShop();
+  });
+
   audio.set({ on: opts.sound });
   resize();
   home();
@@ -1206,9 +1251,9 @@
       beschreibe: (s) => {
         const n = Object.values(s.levels || {}).filter((p) => p === 100).length;
         const g = s.garage?.gems || 0;
-        return `${n} Level geschafft, ${g.toLocaleString('de-DE')} ${g === 1 ? 'Edelstein' : 'Edelsteine'}`;
+        return `${n} Level geschafft, ${g.toLocaleString('de-DE')} ${g === 1 ? 'Diamant' : 'Diamanten'}`;
       },
-      lohnt: (s) => Object.keys(s.levels || {}).length > 0 || s.best > 0 || s.garage?.gems > 0,
+      lohnt: (s) => Object.keys(s.levels || {}).length > 0 || s.best > 0 || s.garage?.gems > 0 || s.garage?.points > 0,
       beiAenderung: () => {
         const name = konto.angemeldet();
         $('konto').textContent = name || 'Anmelden';

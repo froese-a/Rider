@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Neon-Stunt-Arcade</title>
-<meta name="claude:search" content="Motorrad-Stuntspiel mit einem Finger in leuchtender Neon-Optik, 2D-Seitenansicht. Man hält zum Gasgeben, dreht in der Luft Rückwärtssaltos und landet auf den Rädern. 100 Level in vier Welten, bei jedem Start aus zufälligen Abschnitten zusammengesetzt, mit Kontrollpunkten und ein Endlosmodus, mit Loopings, Klappbrücken, Bruchplatten und Katapulten. Edelsteine schalten Bikes und Leuchtspuren frei. Arcade-Geschicklichkeitsspiel, Bike-Stunts, Endless Runner.">
+<meta name="claude:search" content="Motorrad-Stuntspiel mit einem Finger in leuchtender Neon-Optik, 2D-Seitenansicht. Man hält zum Gasgeben, dreht in der Luft Rückwärtssaltos und landet auf den Rädern. 100 Level in vier Welten, bei jedem Start aus zufälligen Abschnitten zusammengesetzt, mit Kontrollpunkten und ein Endlosmodus, mit Loopings, Klappbrücken, Bruchplatten und Katapulten. Verdiente Punkte tauscht man im Shop gegen Diamanten, Diamanten schalten Bikes und Leuchtspuren frei. Arcade-Geschicklichkeitsspiel, Bike-Stunts, Endless Runner.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,700;1,800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,7 @@
 <section id="home">
   <div class="top">
     <button id="konto" type="button" hidden>Anmelden</button>
-    <p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p>
+    <div class="purse"><p class="points"><b>0</b> Punkte</p><p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p></div>
   </div>
   <h1>Neon Stunt</h1>
   <div class="foot">
@@ -32,8 +32,9 @@
     <button id="play" class="main" type="button">Spielen</button>
     <div class="row">
       <button class="levels" type="button">Level</button>
+      <button class="shop" type="button">Shop</button>
       <button class="garage" type="button">Garage</button>
-      <button class="settings" type="button">Einstellungen</button>
+      <button class="settings" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
     </div>
   </div>
 </section>
@@ -46,7 +47,7 @@
     <p id="tap"></p>
     <div class="row">
       <button id="again" type="button">Von vorn</button>
-      <button class="garage" type="button">Garage</button>
+      <button class="shop" type="button">Shop</button>
       <button id="menu" type="button">Start</button>
     </div>
   </div>
@@ -60,14 +61,22 @@
   <header><h2 id="gh">Garage</h2><p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p><button class="close" type="button">Schließen</button></header>
   <canvas id="show" aria-hidden="true"></canvas>
   <button id="buy" class="main" type="button"></button>
+  <button id="toShop" type="button">Punkte gegen Diamanten tauschen</button>
   <div class="row tabs"><button data-tab="bikes" type="button">Bikes</button><button data-tab="trails" type="button">Leuchtspuren</button></div>
   <div id="shop"></div>
+</dialog>
+<dialog id="dShop" aria-labelledby="xh">
+  <header><h2 id="xh">Shop</h2><button class="close" type="button">Schließen</button></header>
+  <div class="purse"><p class="points"><b>0</b> Punkte</p><p class="gems"><svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg><b>0</b></p></div>
+  <p class="rate"></p>
+  <div id="deals"></div>
+  <p class="rate">Mit Diamanten schaltest du Bikes und Leuchtspuren frei.</p>
+  <button id="toGarage" type="button">Zur Garage</button>
 </dialog>
 <dialog id="dSettings" aria-labelledby="sh">
   <header><h2 id="sh">Einstellungen</h2><button class="close" type="button">Fertig</button></header>
   <label for="oSound">Musik und Klänge <input id="oSound" type="checkbox"></label>
   <label for="oCalm">Weniger Lichteffekte <input id="oCalm" type="checkbox"></label>
-  <label for="oAll">Alle Level freischalten <input id="oAll" type="checkbox"></label>
   <button id="wipe" type="button">Spielstand zurücksetzen</button>
 </dialog>
 <script src="src/sim.js"></script>
