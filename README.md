@@ -1,37 +1,38 @@
-# Rider
+# Neon-Stunt-Arcade
 
-Prototyp für ein Motorrad-Stuntspiel mit einem Finger. Er deckt Schritt 1 des
-Konzepts ab: ein Fahrzeug, vier Bausteine, graue Formen. Die Frage dahinter:
-Fühlt sich das Fahren gut an?
+Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 16 Level in vier
+Welten und ein Endlosmodus. Läuft im Browser, ohne Build-Schritt und ohne
+Abhängigkeiten: `index.html` öffnen.
 
-## Spielen
-
-`index.html` im Browser öffnen, am besten am Handy im Hochformat. Es gibt keinen
-Build-Schritt und keine Abhängigkeiten.
+## Steuerung
 
 - Am Boden halten: Gas. Loslassen: ausrollen.
 - In der Luft halten: nach einer kurzen Pause rückwärts drehen. Loslassen: Drehung
   bremst ab.
-- Die Runde endet nur auf dem Dach oder in einer Lücke.
+- Die Runde endet nur auf dem Dach oder in der Tiefe.
 - Am Rechner gehen Maus, Leertaste und Pfeil nach oben.
-
-„Fahrgefühl einstellen“ öffnet Regler für Motorkraft, Tempo, Schwerkraft,
-Drehtempo und die Pause vor der Drehung. Die Startwerte stehen als `DEFAULTS` in `src/sim.js`.
 
 ## Aufbau
 
 | Datei | Inhalt |
 | --- | --- |
-| `src/sim.js` | Strecke, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/game.js` | Zeichnen, Eingabe, Kamera, Regler, Testwerte |
-| `test/bot.mjs` | Testfahrer, der prüft, ob zufällige Strecken schaffbar sind |
+| `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
+| `src/levels.js` | Die 16 Level: Reihenfolge der Bausteine, Schwierigkeit, Ziele |
+| `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
+| `src/audio.js` | Erzeugte Musik und Klänge |
+| `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
+| `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
+
+Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neues Level ist eine Zeile in
+`src/levels.js`, zum Beispiel `track: 'HGHL'` für Hügel, Lücke, Hügel, Looping.
+
+Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
+weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 
 ## Testen
 
 ```sh
-node test/bot.mjs            # alle Fahrweisen
-node test/bot.mjs 40 60 langsam   # 40 Runden zu 60 Sekunden, eine Fahrweise
+node test/bot.mjs level            # alle Level
+node test/bot.mjs level 5 8        # Level 5 bis 8
+node test/bot.mjs endlos flips 20 60   # 20 Runden zu 60 Sekunden
 ```
-
-`dauergas` hält immer und soll stürzen. Alle anderen Fahrweisen müssen
-durchkommen.

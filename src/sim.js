@@ -10,21 +10,35 @@
   const HEAD = 1.35; // Höhe des Helms über der Fahrbahn
   const STEP = 0.25; // Punktabstand auf der Strecke
 
-  // Startwerte fürs Balancing. Die Regler im Spiel überschreiben sie.
+  // Von Andreas erfahrene Endwerte (29.12.2026).
   const DEFAULTS = {
-    engine: 20, // Beschleunigung am Boden
-    vmax: 15, // Höchsttempo aus eigener Kraft
+    engine: 27, // Beschleunigung am Boden
+    vmax: 25, // Höchsttempo aus eigener Kraft
     gravity: 15,
-    spin: 7, // maximale Drehgeschwindigkeit in der Luft
+    spin: 8.5, // maximale Drehgeschwindigkeit in der Luft
     delay: 0.2, // Sekunden nach dem Absprung, bevor die Drehung beginnt
-    allPieces: false, // Bausteine sofort freischalten
   };
   const PERFECT = 11 * DEG;
-  const BOOST = 3;
+  const LAND_BOOST = 3;
+  const TURBO = 33;
   const PLATE_DELAY = 0.45;
   const FLIP_POINTS = [0, 2, 5, 10];
-  const UNLOCK = { huegel: 0, luecke: 5, looping: 15, platte: 25 };
-  const HARD = { huegel: false, luecke: true, looping: true, platte: true };
+
+  // Kürzel, Freischaltung im Endlosmodus (Punkte), schwer = zählt für die Atempause
+  const TYPES = {
+    huegel: { key: 'H', at: 0, hard: false },
+    luecke: { key: 'G', at: 5, hard: true },
+    looping: { key: 'L', at: 15, hard: true },
+    klappe: { key: 'K', at: 25, hard: false },
+    platte: { key: 'P', at: 40, hard: true },
+    klapprampe: { key: 'R', at: 60, hard: true },
+    lift: { key: 'A', at: 80, hard: true },
+    wippe: { key: 'W', at: 100, hard: true },
+    turbo: { key: 'T', at: 120, hard: false },
+    gleiter: { key: 'S', at: 150, hard: true },
+    wender: { key: 'D', at: 180, hard: true },
+  };
+  const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
   const wrap = (a) => a - TAU * Math.round(a / TAU);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -40,18 +54,34 @@
     };
   }
 
-  // Baut Fahrbahnstücke ("strips") mit einem Stift, der immer nach rechts wandert.
+  // ---- Streckenbau ----
+  // Der Stift wandert nach rechts und legt Fahrbahnstücke ("strips") ab.
+  // Bewegliche Stücke tragen mv = { type, ... } und werden in ihrer Endlage gebaut.
   class Pen {
     constructor(x, y) {
       this.x = x;
       this.y = y;
       this.strips = [];
-      this.begin(true);
+      this.cur = null;
+      this.extra = {};
+      this.moved = 0;
     }
-    begin(joined, extra) {
-      this.cur = { pts: [{ x: this.x, y: this.y }], joined, loop: null, ...extra };
+    set(extra) {
+      this.extra = extra;
+      return this;
+    }
+    move(dx, dy) {
+      this.x += dx;
+      this.y += dy;
+      this.moved = dx;
+      return this;
     }
     curve(len, f) {
+      if (!this.cur) {
+        this.cur = { pts: [{ x: this.x, y: this.y }], loops: [], gap: this.moved > 1, ...this.extra };
+        this.extra = {};
+        this.moved = 0;
+      }
       const n = Math.max(2, Math.ceil(len / STEP));
       const { x, y } = this;
       for (let i = 1; i <= n; i++) {
@@ -73,7 +103,6 @@
       return this.curve(len, (t) => [len * t, h * t * t]);
     }
     runout(len, h) {
-      // Gefälle, das flach ausläuft
       return this.curve(len, (t) => [len * t, h * ((1 - t) * (1 - t) - 1)]);
     }
     loop(r, shift) {
@@ -82,12 +111,12 @@
         r * Math.sin(TAU * t) + shift * t,
         r * (1 - Math.cos(TAU * t)),
       ]);
-      this.cur.loop = [a, this.cur.pts.length - 1];
+      this.cur.loops.push([a, this.cur.pts.length - 1]);
       return this;
     }
-    // Schließt das Stück ab. joined = nächstes Stück schließt fahrbar an.
-    cut(joined, dx = 0, dy = 0, extra) {
-      const p = this.cur.pts;
+    cut() {
+      const c = this.cur;
+      const p = c.pts;
       let s = 0;
       p.forEach((q, i) => {
         if (i) s += Math.hypot(q.x - p[i - 1].x, q.y - p[i - 1].y);
@@ -105,87 +134,175 @@
         const b = p[Math.min(p.length - 1, i + 2)];
         p[i].k = (b.h - a.h) / (b.s - a.s);
       }
-      const c = this.cur;
       c.len = s;
       c.x0 = Math.min(...p.map((q) => q.x));
       c.x1 = Math.max(...p.map((q) => q.x));
-      c.dy = 0;
+      // Lage und Tempo beweglicher Stücke
+      c.ang = c.dx = c.dy = c.va = c.vx = c.vy = 0;
+      c.px = c.py = 0;
+      c.mt = -1; // Zeit seit Auslösung
       c.touched = -1;
-      c.gone = false;
+      c.off = c.gone = false;
+      c.posed = false; // Lage weicht von der gebauten ab
+      const m = c.mv;
+      if (m) {
+        const e = p[p.length - 1];
+        const u = m.pivot === undefined ? 0.5 : m.pivot;
+        c.px = p[0].x + (e.x - p[0].x) * u;
+        c.py = p[0].y + (e.y - p[0].y) * u;
+        if (m.type === 'flap') {
+          c.off = c.posed = true;
+          c.ang = m.from;
+        }
+        if (m.type === 'see') {
+          c.posed = true;
+          c.ang = m.rest;
+        }
+        if (m.type === 'slide' || m.type === 'lift') c.posed = true;
+      }
       this.strips.push(c);
-      this.x += dx;
-      this.y += dy;
-      this.begin(joined, { gap: dx > 1, ...extra });
+      this.cur = null;
       return this;
     }
   }
 
-  // So weit fliegt, wer mit vollem Tempo über eine Rampe springt.
-  const reach = (q, slope, drop) => {
-    const v = q.vmax + 1;
-    const vy = v * Math.sin(Math.atan(slope));
-    return v * Math.cos(Math.atan(slope)) * (vy + Math.sqrt(vy * vy + 2 * q.gravity * drop)) / q.gravity;
+  // So weit fliegt, wer mit Tempo v über eine Rampe springt.
+  const reach = (q, slope, drop, v = q.vmax + 1) => {
+    const a = Math.atan(slope);
+    const vy = v * Math.sin(a);
+    return (v * Math.cos(a) * (vy + Math.sqrt(vy * vy + 2 * q.gravity * drop))) / q.gravity;
   };
+
+  // Absprung auf eine lange bewegliche Plattform, danach tiefer auf festen Grund.
+  // Auch wer weit fliegt, trifft die Plattform noch.
+  function platform(p, r, d, q, mv, amp) {
+    const h = 2.2 + r() * 0.6;
+    p.flat(16).ramp(h * 3.6, h).cut();
+    const drop = 2.2 + amp;
+    const far = reach(q, 0.55, drop);
+    const g = far * 0.5;
+    p.move(g, -drop).set({ slab: true, mv }).flat(far * 1.12 - g).cut();
+    p.move(5 + d * 2, -2 - amp).runout(10, 2).flat(26).cut();
+  }
 
   const PIECES = {
     start(p) {
-      p.flat(20).cut(true);
+      p.flat(30).cut();
     },
     huegel(p, r, d, q) {
-      const drop = 2.4 + r() * 2 + (r() * d * 15 * q.gravity) / 14;
-      p.flat(5);
-      if (r() < 0.75) p.hill(13 + r() * 4, 1.2 + r() * 0.8);
-      p.flat(3);
-      const h = 2.4 + r() * 1.3;
+      p.flat(6);
+      if (r() < 0.65) p.hill(22 + r() * 6, 1.5 + r());
+      const h = 2.6 + r() * 1.4;
       const k = 2.9 + r() * 0.5;
-      p.ramp(h * k, h).cut(false, 0, -drop);
-      p.runout(7, 1.5).flat(Math.max(10 + drop, reach(q, 2 / k, drop) - 7)).cut(true);
+      const drop = 3 + r() * 2 + r() * d * 8;
+      p.flat(4).ramp(h * k, h).cut();
+      p.move(0, -drop).runout(10, 2).flat(reach(q, 2 / k, drop) * 0.85 - 10).cut();
     },
     luecke(p, r, d, q) {
-      const h = 1.6 + r() * 0.5;
-      // Bei wenig Schwerkraft fliegt man weiter, also wächst die Lücke mit.
-      const w = (5.5 + r() * 1.5 + d * 1.5) * clamp(Math.sqrt(14 / q.gravity), 0.9, 1.6);
-      const drop = 0.6 + r() * 1.2;
-      p.flat(14).ramp(h * 4, h).cut(false, w, -drop);
-      p.runout(8, 1.6).flat(Math.max(12, reach(q, 0.5, drop) - w - 8)).cut(true);
+      const h = 2 + r() * 0.6;
+      const w = 12 + r() * 5 + d * 5;
+      const drop = 1 + r() * 2;
+      p.flat(16).ramp(h * 3.6, h).cut();
+      p.move(w, -drop).runout(10, 2);
+      p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
-    looping(p, r) {
-      p.flat(16).loop(2.8 + r() * 0.5, 3).flat(9).cut(true);
+    looping(p, r, d) {
+      p.flat(20).loop(4.4 + r() * 1.2, 4);
+      if (r() < d) p.flat(9).loop(4 + r(), 4);
+      p.flat(12).cut();
+    },
+    klappe(p, r, d) {
+      // Die Straße klappt Stück für Stück vor dem Fahrer auf.
+      const n = 4 + Math.round(r() + d * 2);
+      p.flat(12).cut();
+      for (let i = 0; i < n; i++) {
+        const from = i % 2 ? 2.5 : -2.5;
+        p.set({ slab: true, mv: { type: 'flap', from, pivot: 0, dist: 24, dur: 0.45 } });
+        p.flat(8).cut();
+      }
+      p.flat(16).cut();
     },
     platte(p, r, d) {
-      const n = 3 + Math.round(r() + d);
-      p.flat(6).cut(true, 0.12, 0, { plate: true });
-      for (let i = 0; i < n; i++) {
-        p.flat(4.6).cut(true, 0.12, 0, i < n - 1 ? { plate: true } : {});
-      }
-      p.flat(9).cut(true);
+      const n = 4 + Math.round(r() + d * 2);
+      p.flat(8).cut();
+      for (let i = 0; i < n; i++) p.set({ slab: true, plate: true }).flat(6.5).cut();
+      p.flat(16).cut();
+    },
+    klapprampe(p, r, d, q) {
+      const h = 3 + r();
+      const w = 13 + r() * 4 + d * 4;
+      p.flat(16).cut();
+      p.set({ slab: true, mv: { type: 'flap', from: -1.7, pivot: 0, dist: 26, dur: 0.5 } });
+      p.ramp(h * 3.2, h).cut();
+      p.move(w, -2).runout(10, 2).flat(reach(q, 0.62, 2) * 0.85 - w - 10).cut();
+    },
+    lift(p, r, d, q) {
+      platform(p, r, d, q, { type: 'lift', amp: 1.6 + d, w: 1.5 + r() * 0.6, ph: r() * TAU }, 1.6 + d);
+    },
+    gleiter(p, r, d, q) {
+      platform(p, r, d, q, { type: 'slide', amp: 2.5 + d, w: 1.3 + r() * 0.6, ph: r() * TAU }, 0);
+    },
+    wender(p, r, d, q) {
+      platform(p, r, d, q, { type: 'flap', from: Math.PI, pivot: 0.5, dist: 46, dur: 0.75 }, 0);
+    },
+    wippe(p, r, d, q) {
+      const L = 8;
+      const a = 0.2 + r() * 0.05;
+      p.flat(16).cut();
+      p.move(L * Math.cos(a) - L, L * Math.sin(a));
+      p.set({ slab: true, mv: { type: 'see', rest: a, pivot: 0.5 } }).flat(2 * L).cut();
+      p.move(5 + r() * 2, -5.4).runout(10, 2);
+      p.flat(reach(q, a, 5) * 0.85 - 12).cut();
+    },
+    turbo(p, r, d, q) {
+      p.flat(10).cut();
+      p.set({ boost: true }).flat(9).cut();
+      const h = 5 + r();
+      const w = 26 + d * 6;
+      p.flat(7).ramp(h * 2.6, h).cut();
+      p.move(w, -7).runout(16, 4).flat(reach(q, 0.77, 9, 28) - w - 14).cut();
+    },
+    ziel(p) {
+      p.flat(12).cut();
+      p.flat(140).cut();
     },
   };
 
   class Sim {
-    constructor(seed = 1, tune = {}) {
-      this.tune = { ...DEFAULTS, ...tune };
-      this.rand = rng(seed);
+    // opt.level: Eintrag aus levels.js. Ohne Level läuft der Endlosmodus.
+    constructor(seed = 1, opt = {}) {
+      this.tune = { ...DEFAULTS, ...opt.tune };
+      this.level = opt.level || null;
+      this.all = !!opt.all;
+      this.rand = rng(this.level ? this.level.seed : seed);
       this.strips = [];
       this.pieces = [];
       this.seen = {};
       this.hardRow = 0;
-      this.penX = -14;
+      this.penX = -22;
       this.penY = 0;
+      this.low = 0;
       this.t = 0;
       this.score = 0;
       this.mult = 1;
       this.nextPiece = 1;
       this.dead = null;
+      this.won = false;
       this.events = [];
       this.bestFlips = 0;
       this.flipsTotal = 0;
+      this.perfects = 0;
       this.b = {
-        ground: true, strip: 0, s: 14, v: 0, tilt: 0, tiltV: 0,
+        ground: true, strip: 0, s: 22, v: 0, tilt: 0, tiltV: 0,
         x: 0, y: 0, cx: 0, cy: 0, a: 0, vx: 0, vy: 0, w: 0,
-        rot: 0, air: 0, grace: 0, graceStrip: -1, load: 0,
+        rot: 0, air: 0, grace: 0, graceStrip: -1, fromLoop: false,
       };
       this.add('start');
+      if (this.level) {
+        for (const key of this.level.track) this.add(BY_KEY[key]);
+        this.add('ziel');
+        this.goal = this.pieces[this.pieces.length - 1].x0 + 12;
+      }
       this.extend();
       this.place();
     }
@@ -194,9 +311,7 @@
     clone() {
       const c = Object.assign(Object.create(Sim.prototype), this);
       c.b = { ...this.b };
-      c.strips = this.strips.map((s) => ({ ...s }));
-      c.pieces = this.pieces.slice();
-      c.seen = { ...this.seen };
+      c.strips = this.strips.map((s, i) => (i < this.low ? s : { ...s }));
       c.events = [];
       c.extend = () => {};
       return c;
@@ -204,7 +319,8 @@
 
     add(type) {
       const pen = new Pen(this.penX, this.penY);
-      PIECES[type](pen, this.rand, clamp(this.score / 80, 0, 1), this.tune);
+      const d = this.level ? this.level.d : clamp(this.score / 400, 0, 1);
+      PIECES[type](pen, this.rand, d, this.tune);
       this.strips.push(...pen.strips);
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
@@ -212,35 +328,63 @@
     }
 
     pick() {
-      if (this.pieces.length < 2) return 'huegel';
-      if (this.hardRow >= 2) return 'huegel';
-      const open = Object.keys(UNLOCK).filter(
-        (k) => this.tune.allPieces || this.score >= UNLOCK[k]);
+      if (this.pieces.length < 2 || this.hardRow >= 2) return 'huegel';
+      const open = Object.keys(TYPES).filter((k) => this.all || this.score >= TYPES[k].at);
       const fresh = open.find((k) => !this.seen[k]);
       if (fresh) return fresh; // Neues sofort zeigen
-      const hard = open.filter((k) => HARD[k]);
-      if (!hard.length || this.rand() < 0.35) return 'huegel';
-      return hard[Math.floor(this.rand() * hard.length)];
+      if (this.rand() < 0.25) return 'huegel';
+      return open[Math.floor(this.rand() * open.length)];
     }
 
     extend() {
-      while (this.penX < this.b.x + 60) {
+      if (this.level) return;
+      while (this.penX < this.b.x + 90) {
         const type = this.pick();
         this.seen[type] = true;
-        this.hardRow = HARD[type] ? this.hardRow + 1 : 0;
+        this.hardRow = TYPES[type].hard ? this.hardRow + 1 : 0;
         this.add(type);
       }
+    }
+
+    // ---- Lage der Fahrbahn ----
+    world(st, x, y) {
+      if (!st.posed) return { x, y };
+      const c = Math.cos(st.ang);
+      const s = Math.sin(st.ang);
+      const ux = x - st.px;
+      const uy = y - st.py;
+      return { x: st.px + ux * c - uy * s + st.dx, y: st.py + ux * s + uy * c + st.dy };
+    }
+    end(i, last) {
+      const st = this.strips[i];
+      const p = st.pts[last ? st.pts.length - 1 : 0];
+      return this.world(st, p.x, p.y);
+    }
+    // Schließt Stück i+1 gerade fahrbar an Stück i an?
+    linked(i) {
+      const a = this.strips[i];
+      const b = this.strips[i + 1];
+      if (!a || !b || a.off || b.off || a.gone || b.gone) return false;
+      const p = this.end(i, true);
+      const q = this.end(i + 1, false);
+      return Math.abs(p.x - q.x) < 0.3 && Math.abs(p.y - q.y) < 0.3;
+    }
+    // Tempo eines Punkts auf einem beweglichen Stück
+    velAt(st, x, y) {
+      if (!st.posed) return { x: 0, y: 0 };
+      return {
+        x: st.vx - st.va * (y - st.py - st.dy),
+        y: st.vy + st.va * (x - st.px - st.dx),
+      };
     }
 
     // Punkt auf der Fahrbahn; läuft über anschließende Stücke hinweg weiter.
     at(i, s) {
       const st = this.strips[i];
       if (s > st.len) {
-        const n = this.strips[i + 1];
-        if (n && n.joined && !n.gone && n.dy === st.dy) return this.at(i + 1, s - st.len);
-      } else if (s < 0 && i > 0 && st.joined) {
-        const p = this.strips[i - 1];
-        if (!p.gone && p.dy === st.dy) return this.at(i - 1, s + p.len);
+        if (this.linked(i)) return this.at(i + 1, s - st.len);
+      } else if (s < 0 && i > 0 && this.linked(i - 1)) {
+        return this.at(i - 1, s + this.strips[i - 1].len);
       }
       const p = st.pts;
       let lo = 0;
@@ -254,12 +398,13 @@
       const b = p[hi];
       const u = (s - a.s) / (b.s - a.s);
       const c = clamp(u, 0, 1);
+      const w = this.world(st, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
       return {
-        x: a.x + (b.x - a.x) * u,
-        y: a.y + (b.y - a.y) * u + st.dy,
-        h: a.h + (b.h - a.h) * c,
+        x: w.x,
+        y: w.y,
+        h: a.h + (b.h - a.h) * c + (st.posed ? st.ang : 0),
         k: u === c ? a.k + (b.k - a.k) * u : 0,
-        loop: !!st.loop && lo >= st.loop[0] && hi <= st.loop[1],
+        loop: st.loops.some((l) => lo >= l[0] && hi <= l[1]),
       };
     }
 
@@ -270,13 +415,11 @@
       const f = this.at(b.strip, b.s + WB / 2);
       const h = Math.atan2(f.y - r.y, f.x - r.x);
       const lift = (WB / 2) * Math.abs(Math.sin(b.tilt));
-      const x = (r.x + f.x) / 2 - Math.sin(h) * lift;
-      const y = (r.y + f.y) / 2 + Math.cos(h) * lift;
-      b.x = x;
-      b.y = y;
+      b.x = (r.x + f.x) / 2 - Math.sin(h) * lift;
+      b.y = (r.y + f.y) / 2 + Math.cos(h) * lift;
       b.a = b.a + wrap(h + b.tilt - b.a);
-      b.cx = x - Math.sin(b.a) * CG;
-      b.cy = y + Math.cos(b.a) * CG;
+      b.cx = b.x - Math.sin(b.a) * CG;
+      b.cy = b.y + Math.cos(b.a) * CG;
     }
 
     // In der Luft bewegt sich der Mittelpunkt, die Räder kreisen um ihn.
@@ -296,12 +439,94 @@
       this.emit('crash', { reason });
     }
 
+    // ---- Bewegliche Bausteine ----
+    moveStrips() {
+      const b = this.b;
+      while (this.strips[this.low] && this.strips[this.low].x1 < b.x - 50) this.low++;
+      for (let i = this.low; i < this.strips.length; i++) {
+        const st = this.strips[i];
+        if (st.x0 > b.x + 100) break;
+        if (st.plate) this.movePlate(st);
+        const m = st.mv;
+        if (!m) continue;
+        if (m.type === 'lift' || m.type === 'slide') {
+          const o = m.amp * Math.sin(m.w * this.t + m.ph);
+          const v = m.amp * m.w * Math.cos(m.w * this.t + m.ph);
+          if (m.type === 'lift') [st.dy, st.vy] = [o, v];
+          else [st.dx, st.vx] = [o, v];
+        } else if (m.type === 'flap') {
+          if (st.mt < 0 && b.cx > st.x0 - m.dist) {
+            st.mt = 0;
+            this.emit('flap', { x: st.px, y: st.py });
+          }
+          if (st.mt >= 0 && st.off) {
+            st.mt += DT;
+            const u = Math.min(1, st.mt / m.dur);
+            st.ang = m.from * (1 - u * u * (3 - 2 * u));
+            if (u === 1) {
+              st.off = st.posed = false;
+              st.ang = 0;
+              this.emit('clack', { x: (st.x0 + st.x1) / 2, y: st.py });
+            }
+          }
+        } else if (m.type === 'see') {
+          const on = b.ground && this.strips[b.strip] === st;
+          const acc = on ? -(b.x - st.px) * 0.5 : (m.rest - st.ang) * 14;
+          st.va += (acc - st.va * 3) * DT;
+          st.ang += st.va * DT;
+          if (Math.abs(st.ang) > m.rest) {
+            st.ang = Math.sign(st.ang) * m.rest;
+            st.va = 0;
+          }
+        }
+      }
+    }
+
+    movePlate(st) {
+      if (st.touched < 0) return;
+      st.touched += DT;
+      if (st.touched <= PLATE_DELAY) return;
+      if (!st.gone) {
+        st.gone = st.posed = true;
+        st.px = st.x1;
+        st.py = st.pts[0].y;
+        this.emit('break', { x: (st.x0 + st.x1) / 2, y: st.py });
+      }
+      st.vy -= 24 * DT;
+      st.va += 7 * DT;
+      st.dy += st.vy * DT;
+      st.ang += st.va * DT;
+    }
+
+    step(hold) {
+      if (this.dead) return;
+      this.t += DT;
+      const b = this.b;
+      this.moveStrips();
+      if (b.ground) this.stepGround(hold);
+      else this.stepAir(hold);
+      if (this.dead || this.won) return;
+      while (this.pieces[this.nextPiece] && b.x > this.pieces[this.nextPiece].x1) {
+        this.nextPiece++;
+        this.score += 1;
+        this.emit('piece', {});
+      }
+      if (this.level && b.ground && b.x > this.goal) {
+        this.won = true;
+        this.emit('won', {});
+      }
+      this.extend();
+    }
+
     takeoff(edge) {
       const b = this.b;
       const m = this.at(b.strip, b.s);
+      const st = this.strips[b.strip];
+      // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
+      const sv = st.gone || (st.mv && st.mv.type === 'see') ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
       b.ground = false;
-      b.vx = Math.cos(m.h) * b.v;
-      b.vy = Math.sin(m.h) * b.v;
+      b.vx = Math.cos(m.h) * b.v + sv.x;
+      b.vy = Math.sin(m.h) * b.v + sv.y;
       b.w = clamp(m.k * b.v * 0.5 + b.tiltV, -2, 1.2);
       b.rot = 0;
       b.air = 0;
@@ -309,31 +534,7 @@
       b.graceStrip = b.strip;
       b.fromLoop = m.loop;
       b.tilt = b.tiltV = 0;
-    }
-
-    step(hold) {
-      if (this.dead) return;
-      this.t += DT;
-      const b = this.b;
-      for (const st of this.strips) {
-        if (st.touched < 0) continue;
-        st.touched += DT;
-        if (st.touched > PLATE_DELAY) {
-          if (!st.gone) this.emit('break', { x: (st.x0 + st.x1) / 2, y: st.pts[0].y });
-          st.gone = true;
-          st.fall = (st.fall || 0) + 22 * DT;
-          st.dy -= st.fall * DT;
-        }
-      }
-      if (b.ground) this.stepGround(hold);
-      else this.stepAir(hold);
-      if (this.dead) return;
-      while (this.pieces[this.nextPiece] && b.x > this.pieces[this.nextPiece].x1) {
-        this.nextPiece++;
-        this.score += 1;
-        this.emit('piece', {});
-      }
-      this.extend();
+      this.emit('jump', {});
     }
 
     stepGround(hold) {
@@ -352,6 +553,10 @@
 
       b.s += b.v * DT;
       const st = this.strips[b.strip];
+      if (st.boost && b.v > 0) {
+        if (b.v < TURBO - 2) this.emit('boost', {});
+        b.v = Math.max(b.v, TURBO);
+      }
       if (st.plate && st.touched < 0) {
         st.touched = 0;
         this.emit('crack', {});
@@ -360,9 +565,8 @@
         this.takeoff(true);
         return;
       }
-      const next = this.strips[b.strip + 1];
       if (b.s > st.len) {
-        if (next && next.joined && !next.gone) {
+        if (this.linked(b.strip)) {
           b.s -= st.len;
           b.strip++;
         } else {
@@ -374,10 +578,9 @@
           return;
         }
       } else if (b.s < 0) {
-        const prev = this.strips[b.strip - 1];
-        if (b.strip > 0 && st.joined && !prev.gone) {
+        if (b.strip > 0 && this.linked(b.strip - 1)) {
           b.strip--;
-          b.s += prev.len;
+          b.s += this.strips[b.strip].len;
         } else {
           b.s = 0;
           b.v = 0;
@@ -390,25 +593,28 @@
 
       const q = this.at(b.strip, b.s);
       const press = b.v * b.v * q.k + g * Math.cos(q.h) + (q.loop && hold ? 6 : 0);
-      b.load = press;
-      if (press < -0.5) {
-        this.takeoff(false);
-        if (q.loop) this.emit('looseLoop', {});
-      }
+      if (press < -0.5) this.takeoff(false);
     }
 
     // Höhe und Neigung der Fahrbahn unter x (ohne Looping).
     below(x, y) {
       let best = null;
-      for (const st of this.strips) {
-        if (st.gone || x < st.x0 || x > st.x1) continue;
+      for (let j = this.low; j < this.strips.length; j++) {
+        const st = this.strips[j];
+        if (st.x0 > x + 12) break;
+        if (st.gone || st.off || x < st.x0 - 5 || x > st.x1 + 5) continue;
         const p = st.pts;
+        const lx = st.posed ? x - st.dx : x;
         for (let i = 1; i < p.length; i++) {
-          if (st.loop && i > st.loop[0] && i <= st.loop[1]) continue;
-          if (x < p[i - 1].x || x > p[i].x) continue;
-          const u = (x - p[i - 1].x) / (p[i].x - p[i - 1].x);
-          const yy = p[i - 1].y + (p[i].y - p[i - 1].y) * u + st.dy;
-          if (yy <= y + 0.5 && (!best || yy > best.y)) best = { y: yy, h: p[i].h };
+          if (p[i].x < lx - 1 || p[i - 1].x > lx + 1) continue;
+          if (st.loops.some((l) => i > l[0] && i <= l[1])) continue;
+          const a = this.world(st, p[i - 1].x, p[i - 1].y);
+          const c = this.world(st, p[i].x, p[i].y);
+          if (x < a.x || x > c.x) continue;
+          const yy = a.y + ((c.y - a.y) * (x - a.x)) / (c.x - a.x || 1);
+          if (yy <= y + 0.5 && (!best || yy > best.y)) {
+            best = { y: yy, h: p[i].h + (st.posed ? st.ang : 0) };
+          }
         }
       }
       return best;
@@ -420,29 +626,45 @@
       // Tempo dieses Punkts, einschließlich der Drehung um den Mittelpunkt
       const pvx = b.vx - b.w * (y - b.cy);
       const pvy = b.vy + b.w * (x - b.cx);
-      for (let k = 0; k < this.strips.length; k++) {
+      for (let k = this.low; k < this.strips.length; k++) {
         const st = this.strips[k];
-        if (st.gone || x < st.x0 - 0.1 || x > st.x1 + 0.1) continue;
+        if (st.x0 > x + 12) break;
+        if (st.gone || st.off || x < st.x0 - 5 || x > st.x1 + 5) continue;
         if (k === b.graceStrip && b.grace > 0) continue;
+        // In das Bezugssystem des Stücks umrechnen
+        let lx = x;
+        let ly = y;
+        let vx = pvx;
+        let vy = pvy;
+        if (st.posed) {
+          const c = Math.cos(-st.ang);
+          const s = Math.sin(-st.ang);
+          const ux = x - st.px - st.dx;
+          const uy = y - st.py - st.dy;
+          lx = st.px + ux * c - uy * s;
+          ly = st.py + ux * s + uy * c;
+          const sv = this.velAt(st, x, y);
+          vx = (pvx - sv.x) * c - (pvy - sv.y) * s;
+          vy = (pvx - sv.x) * s + (pvy - sv.y) * c;
+        }
         const p = st.pts;
         for (let i = 1; i < p.length; i++) {
           const a = p[i - 1];
           const c = p[i];
+          if (Math.abs(a.x - lx) > 1) continue;
           const ex = c.x - a.x;
           const ey = c.y - a.y;
           const l2 = ex * ex + ey * ey;
-          const px = x - a.x;
-          const py = y - a.y - st.dy;
+          const px = lx - a.x;
+          const py = ly - a.y;
           const u = (px * ex + py * ey) / l2;
           if (u < 0 || u > 1) continue;
           const l = Math.sqrt(l2);
           const nx = -ey / l;
           const ny = ex / l;
           const d = px * nx + py * ny;
-          const vn = pvx * nx + pvy * ny;
-          if (d < 0 && vn < 0 && d - vn * DT > -0.4) {
-            return { strip: k, s: a.s + u * l, h: a.h + (c.h - a.h) * u };
-          }
+          const vn = vx * nx + vy * ny;
+          if (d < 0 && vn < 0 && d - vn * DT > -0.4) return { strip: k, s: a.s + u * l };
         }
       }
       return null;
@@ -469,7 +691,10 @@
         if (Math.abs(off) < 75 * DEG) b.w += off * 2 * DT;
       }
       b.a += b.w * DT;
+      const before = Math.floor((b.rot + 0.5) / TAU);
       b.rot += b.w * DT;
+      const flips = Math.floor((b.rot + 0.5) / TAU);
+      if (flips > before && flips > 0) this.emit('flip', { n: flips });
       this.follow();
 
       const c = Math.cos(b.a);
@@ -486,24 +711,28 @@
         return;
       }
       // Vor einer Wand prallt das Motorrad ab und fällt in die Lücke.
-      for (let i = 1; i < this.strips.length; i++) {
+      for (let i = Math.max(1, this.low); i < this.strips.length; i++) {
         const st = this.strips[i];
-        if (st.gone || Math.abs(st.x0 - b.x) > 3) continue;
-        if (st.joined && !this.strips[i - 1].gone) continue;
-        const e = st.pts[0];
+        if (st.x0 > b.x + 10) break;
+        if (st.gone || st.off || Math.abs(st.x0 - b.x) > 8 || this.linked(i - 1)) continue;
+        const e = this.end(i, false);
         for (const [x, y] of [front, rear]) {
-          const under = e.y + st.dy - y;
-          if (b.vx > 0 && x > e.x && x - b.vx * DT <= e.x && under > 0.35) {
+          const under = e.y - y;
+          if (b.vx > 0 && x > e.x && x - (b.vx - st.vx) * DT <= e.x && under > 0.35 &&
+              (!st.slab || under < 1.2)) {
             b.vx *= -0.25;
             b.cx -= x - e.x;
             this.follow();
+            this.emit('bump', {});
           }
         }
       }
       if (!floor) {
         let low = Infinity;
-        for (const st of this.strips) {
-          if (st.x1 > b.x - 14 && st.x0 < b.x + 14) low = Math.min(low, st.pts[0].y);
+        for (let i = this.low; i < this.strips.length; i++) {
+          const st = this.strips[i];
+          if (st.x0 > b.x + 20) break;
+          if (!st.gone && st.x1 > b.x - 20) low = Math.min(low, st.pts[0].y);
         }
         if (b.y < low - 6) this.crash('gap');
       }
@@ -511,19 +740,22 @@
 
     land(hit) {
       const b = this.b;
-      const diff = wrap(b.a - hit.h);
+      const st = this.strips[hit.strip];
+      const q = this.at(hit.strip, hit.s);
+      const sv = this.velAt(st, q.x, q.y);
+      const vx = b.vx - sv.x;
+      const vy = b.vy - sv.y;
+      const diff = wrap(b.a - q.h);
       // Berührt ein Rad zuerst, richtet sich das Motorrad auf. Stürzen kann es
       // nur auf dem Dach, siehe stepAir.
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
       const perfect = counts && Math.abs(diff) <= PERFECT;
-      const impact = Math.abs(-b.vx * Math.sin(hit.h) + b.vy * Math.cos(hit.h));
-      const along = b.vx * Math.cos(hit.h) + b.vy * Math.sin(hit.h);
+      const impact = Math.abs(-vx * Math.sin(q.h) + vy * Math.cos(q.h));
+      const along = vx * Math.cos(q.h) + vy * Math.sin(q.h);
       b.ground = true;
       b.strip = hit.strip;
-      const st = this.strips[hit.strip];
-      const proj = (b.x - this.at(hit.strip, hit.s).x) * Math.cos(hit.h) +
-        (b.y - this.at(hit.strip, hit.s).y) * Math.sin(hit.h);
+      const proj = (b.x - q.x) * Math.cos(q.h) + (b.y - q.y) * Math.sin(q.h);
       b.s = clamp(hit.s + proj, 0, st.len);
       b.v = along * (1 - (0.25 * Math.abs(diff)) / Math.PI);
       b.tilt = diff;
@@ -534,9 +766,10 @@
         const pts = (flipPoints(flips) + (perfect ? 1 : 0)) * mult;
         this.score += pts;
         this.flipsTotal += flips;
+        if (perfect) this.perfects++;
         this.bestFlips = Math.max(this.bestFlips, flips);
         this.mult = perfect ? Math.min(5, mult + 1) : 1;
-        if (perfect) b.v += BOOST;
+        if (perfect) b.v += LAND_BOOST;
         this.emit('land', { flips, perfect, pts, mult, impact, lost: !perfect && mult > 1 });
       } else {
         this.emit('touch', { impact });
@@ -545,5 +778,5 @@
     }
   }
 
-  globalThis.RiderSim = { Sim, DEFAULTS, DT, WB, CG, HEAD, UNLOCK, TAU, wrap, clamp };
+  globalThis.RiderSim = { Sim, DEFAULTS, TYPES, DT, WB, CG, HEAD, TAU, wrap, clamp };
 }

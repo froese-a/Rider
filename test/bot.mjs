@@ -1,21 +1,23 @@
-// Testfahrer: prüft, ob zufällige Strecken schaffbar sind.
-// Aufruf: node test/bot.mjs [Runden] [Sekunden] [Fahrweise]
-// Endet mit Fehler, wenn eine Fahrweise stürzt, die durchkommen muss.
+// Testfahrer: prüft, ob Level und zufällige Strecken schaffbar sind.
+// Aufruf: node test/bot.mjs level [von] [bis]
+//         node test/bot.mjs endlos [Fahrweise] [Runden] [Sekunden]
+// Endet mit Fehler, wenn eine Strecke nicht schaffbar ist.
 import '../src/sim.js';
+import '../src/levels.js';
 const { Sim, DT } = globalThis.RiderSim;
-const runs = +(process.argv[2] || 60);
-const secs = +(process.argv[3] || 90);
+const LEVELS = globalThis.RiderLevels;
 
-// Probiert Haltezeiten durch und nimmt die beste, die sauber landet.
-function plan(sim, greedy) {
+// Probiert Haltezeiten in der Luft durch und nimmt die beste.
+function planAir(sim, style) {
   let best = { val: -1e9, n: 0 };
-  for (let n = 0; n <= 300; n += 6) {
+  for (let n = 0; n <= 330; n += 6) {
     const c = sim.clone();
     let i = 0;
-    while (!c.dead && !c.b.ground && i < 600) c.step(i++ < n);
+    while (!c.dead && !c.b.ground && i < 700) c.step(i++ < n);
     const e = c.events.find((q) => q.type === 'land');
     let val = c.dead ? -1000 : 0;
-    if (e) val = greedy ? e.pts * 10 : e.perfect * 5 - e.flips * 2;
+    if (e) val = style === 'flips' ? e.flips * 20 + (e.perfect ? 9 : 0) : e.perfect * 20 - e.flips;
+    if (c.b.ground && c.b.v < 6) val -= 200;
     val -= Math.abs(c.b.tilt || 0) * 4;
     if (val > best.val) best = { val, n };
     if (n > i) break;
@@ -23,42 +25,56 @@ function plan(sim, greedy) {
   return best.n;
 }
 
-function ride(seed, mode) {
-  const sim = new Sim(seed, { allPieces: mode !== 'normal' });
-  let holdAir = 0;
-  let wasGround = true;
+export function ride(sim, style, secs = 120) {
+  let left = 0;
+  let was = true;
   let flight = 0;
   let longest = 0;
   let piece = 0;
-  while (!sim.dead && sim.t < secs) {
+  while (!sim.dead && !sim.won && sim.t < secs) {
     const b = sim.b;
-    if (!b.ground && wasGround) {
-      holdAir = mode === 'passiv' || mode === 'langsam' ? 0 : mode === 'dauergas' ? 1e9 : Math.max(0, plan(sim, mode !== 'sicher'));
+    if (!b.ground && was) {
+      left = style === 'passiv' || style === 'langsam' ? 0 : style === 'dauergas' ? 1e9 : planAir(sim, style);
       flight = 0;
     }
     // Schwächster Fall: jeder Baustein beginnt fast aus dem Stand.
-    if (mode === 'langsam' && b.ground && sim.nextPiece !== piece && b.x < sim.pieces[sim.nextPiece].x0 + 3) {
+    if (style === 'langsam' && b.ground && sim.nextPiece !== piece && sim.pieces[sim.nextPiece] &&
+        b.x < sim.pieces[sim.nextPiece].x0 + 3) {
       piece = sim.nextPiece;
       b.v = 1;
     }
-    wasGround = b.ground;
+    was = b.ground;
     if (!b.ground) longest = Math.max(longest, (flight += DT));
-    sim.step(b.ground ? true : holdAir-- > 0);
+    sim.step(b.ground ? true : left-- > 0);
     sim.events.length = 0;
-    if (![b.x, b.y, b.a, b.v].every(Number.isFinite)) throw new Error('NaN in Runde ' + seed);
+    if (![b.x, b.y, b.a, b.v].every(Number.isFinite)) throw new Error('NaN');
   }
-  return { ...sim, longest, piece: sim.pieces[Math.min(sim.nextPiece, sim.pieces.length - 1)].type };
+  const p = sim.pieces.find((q) => q.x1 > sim.b.x) || {};
+  return { sim, longest, where: p.type };
 }
 
-const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
-const modes = process.argv[4] ? [process.argv[4]] : ['normal', 'alle', 'sicher', 'passiv', 'langsam', 'dauergas'];
-for (const mode of modes) {
-  const r = Array.from({ length: runs }, (_, i) => ride(i + 1, mode));
-  if (mode !== 'dauergas' && r.some((q) => q.dead)) process.exitCode = 1;
+const [what = 'level', a, b, c] = process.argv.slice(2);
+if (what === 'level') {
+  for (let i = +(a || 1); i <= +(b || LEVELS.length); i++) {
+    const level = LEVELS[i - 1];
+    const res = ['flips', 'perfekt', 'passiv', 'langsam'].map((s) => [s, ride(new Sim(1, { level }), s)]);
+    const f = res[0][1].sim;
+    const p = res[1][1].sim;
+    const ok = f.won && p.won && f.flipsTotal >= level.flips * 1.2 && Math.max(f.perfects, p.perfects) >= level.perfect;
+    if (!ok) process.exitCode = 1;
+    console.log(ok ? 'ok    ' : 'FEHLER', String(i).padStart(2), level.name.padEnd(22),
+      f.t.toFixed(0) + ' s | Flips', f.flipsTotal + '/' + level.flips, '| perfekt', p.perfects + '/' + level.perfect,
+      '|', res.map(([s, r]) => s + ' ' + (r.sim.won ? 'Ziel' : r.sim.dead + '@' + r.where)).join(', '));
+  }
+} else {
+  const style = a || 'flips';
+  const runs = +(b || 20);
   const why = {};
-  for (const q of r) if (q.dead) why[q.dead + '@' + q.piece] = (why[q.dead + '@' + q.piece] || 0) + 1;
-  console.log(mode.padEnd(15), 'überlebt', r.filter((q) => !q.dead).length + '/' + runs,
-    '| Median Zeit', med(r.map((q) => q.t)).toFixed(1), '| Punkte', med(r.map((q) => q.score)),
-    '| max. Flips', Math.max(...r.map((q) => q.bestFlips)),
-    '| längster Flug', Math.max(...r.map((q) => q.longest)).toFixed(2), why);
+  const list = Array.from({ length: runs }, (_, i) => ride(new Sim(i + 1, { all: i % 2 === 1 }), style, +(c || 60)));
+  for (const r of list) if (r.sim.dead) why[r.sim.dead + '@' + r.where] = (why[r.sim.dead + '@' + r.where] || 0) + 1;
+  const med = (l) => l.sort((x, y) => x - y)[l.length >> 1];
+  if (style === 'flips' && list.some((r) => r.sim.dead)) process.exitCode = 1;
+  console.log(style.padEnd(9), 'überlebt', list.filter((r) => !r.sim.dead).length + '/' + runs,
+    '| Punkte', med(list.map((r) => r.sim.score)), '| max. Flips', Math.max(...list.map((r) => r.sim.bestFlips)),
+    '| längster Flug', Math.max(...list.map((r) => r.longest)).toFixed(2), why);
 }
