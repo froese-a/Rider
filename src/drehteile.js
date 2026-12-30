@@ -1,4 +1,4 @@
-// 138 Abschnitte aus Drehteilen, Bögen und mehr. Reine Daten, gebaut in sim.js (buildRide).
+// 150 Abschnitte aus Drehteilen, Bögen und mehr. Reine Daten, gebaut in sim.js (buildRide).
 //
 // Eintrag: [Auffahrt, Tempo, 'Teil Ausgang Aussehen Radius Sturz', ...]
 //   Auffahrt: rampe, steil, flach, kante (ohne Rampe hinunter)
@@ -67,7 +67,8 @@
   ];
   // Weitere Abschnitte: "Auffahrt Tempo Ende | Teil | Teil ...", Teile wie oben.
   // Auffahrten: auch turbo, jagd (Säge im Nacken), hoehle (Stacheldecke), wellen,
-  //   bruch, saeulen, looping:oval, :dreieck, :tropfen, :wabe
+  //   bruch, saeulen, looping:oval, :dreieck, :tropfen, :wabe,
+  //   waage:... (Balkenwaagen hintereinander, k = klein, m = mittel, g = groß)
   // Teile: auch tramp, kanone, aufzug, fallbrett, pendel, bruchbogen. ~ = im Schwebefeld
   // Ende: strasse, gipfel, fall, treppe, bruch
   const MIX = `
@@ -158,7 +159,19 @@ steil 16.5 fall | rad 34 kranz
 rampe 16.5 gipfel | doppelbogen 44 leiter
 flach 16.5 treppe | steilbogen 58 perlen
 rampe 16.5 bruch | knick 44 doppel
-kante 16.5 gipfel | sichel 56 zahn 0 60`;
+kante 16.5 gipfel | sichel 56 zahn 0 60
+waage:m 17 strasse
+waage:k 17 gipfel
+waage:g 17 strasse | bogen 46 -
+waage:mm 17 strasse
+waage:kk 17 fall
+waage:m 17 strasse | rad 34 zahn
+waage:gk 17 treppe
+waage:k 17 strasse | tramp 40 -
+waage:mkk 17 strasse
+waage:g 17 bruch | kanone 36 -
+waage:km 17 gipfel | schale 46 perlen
+waage:kmg 17 treppe`;
   // Ein Zeichen je Abschnitt: a-z, griechisch, dann fortlaufend ab U+4E00
   const KEYS = [...'abcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'];
   const deg = Math.PI / 180;

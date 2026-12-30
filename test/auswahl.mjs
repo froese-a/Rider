@@ -1,5 +1,6 @@
 // Stellt die feste Auswahl der Abschnitte je Level zusammen und schreibt sie in src/levels.js.
 // Aufruf: node test/auswahl.mjs
+// Achtung: Die Balkenwaagen wurden nachträglich je Level gegen einen Abschnitt getauscht.
 // Nur nötig, wenn Abschnitte dazukommen. Danach ändern sich die Level.
 import { readFileSync, writeFileSync } from 'node:fs';
 import '../src/drehteile.js';
@@ -14,6 +15,7 @@ RIDES.forEach((r) => {
 // Gemessene Sturzquote in Prozent bei Schwierigkeit 0, 0.4, 0.8 und 1
 // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
 const RISK = {
+  '亊': [0, 0, 0, 0], '事': [0, 0, 0, 0], '二': [6, 0, 0, 0], '亍': [0, 0, 0, 0], '于': [0, 6, 0, 0], '亏': [0, 0, 6, 0], '亐': [0, 0, 0, 0], '云': [0, 0, 0, 0], '互': [0, 0, 0, 0], '亓': [0, 0, 0, 0], '五': [13, 0, 0, 0], '井': [0, 0, 0, 0],
   'a': [6, 6, 6, 6], 'e': [6, 6, 6, 6], 'i': [0, 0, 0, 0], 'm': [0, 0, 13, 25], 'q': [0, 6, 6, 6],
   'u': [0, 6, 6, 6], 'y': [0, 0, 0, 0], 'γ': [0, 6, 6, 25], 'η': [0, 0, 0, 0], 'λ': [0, 0, 6, 13],
   'ο': [0, 6, 25, 56], 'τ': [0, 0, 0, 6], 'ψ': [0, 0, 0, 0], '临': [0, 0, 0, 0], '丸': [0, 0, 0, 0],
@@ -59,7 +61,7 @@ function risk(key, d) {
 }
 
 // Hier kommt man mit Dauergas nicht durch
-const STOP = new Set([...'B123I', ...RIDES.filter((r) => r.from === 'hoehle').map((r) => r.key)]);
+const STOP = new Set([...'B123I', ...RIDES.filter((r) => ['hoehle', 'waage'].includes(r.from)).map((r) => r.key)]);
 const COUNT = 100;
 const LAST = 9; // so viele Level lang kommt ein Abschnitt nicht wieder
 let a = 20261230;

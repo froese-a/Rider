@@ -166,6 +166,18 @@
       for (let i = 0; i < n; i++) this.spikes.push({ a: at(i), b: at(i + 1), nx, ny });
       return this;
     }
+    // Zwei Stachelkämme an der Decke, die von links und rechts über dem Motorrad
+    // zusammenfahren. Sie treffen sich dx weiter, genau wenn es dort ankommt.
+    jaws(dx, dy, half, out) {
+      const i0 = this.spikes.length;
+      this.wall(dx - half, dy, 2 * half, 0, 0, -1);
+      for (const s of this.spikes.slice(i0)) {
+        const left = (s.a.x + s.b.x) / 2 < this.x + dx;
+        s.jaw = { x0: this.x + dx - 11, x1: this.x + dx - 0.5, ox: left ? -out : out, oy: 0, meet: null };
+      }
+      this.spikes[i0].jaw.meet = { x: this.x + dx, y: this.y + dy };
+      return this;
+    }
     // Merkt die Punkte ab hier als Looping (für Haftung und Darstellung)
     loopFrom(a) {
       this.cur.loops.push([a, this.cur.pts.length - 1]);
@@ -254,7 +266,7 @@
           c.off = c.posed = true;
           c.ang = m.from;
         }
-        if (m.type === 'see') {
+        if (m.type === 'see' || m.type === 'scale') {
           c.posed = true;
           c.ang = m.rest;
         }
@@ -401,6 +413,27 @@
     p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min, ...exit }).bend(R, b - w, b).cut();
   }
 
+  // Balkenwaagen: halbe Länge, größte Neigung als Rampe, wie schnell sie kippt und
+  // die Neigung, die beim Absprung davon noch übrig ist
+  const SCALES = {
+    k: { L: 9.5, top: 0.5, w: 0.62, out: 0.42 },
+    m: { L: 11.5, top: 0.5, w: 0.52, out: 0.42 },
+    g: { L: 14.5, top: 0.44, w: 0.4, out: 0.36 },
+  };
+  // Legt eine Waage so hin, dass das Motorrad bei (x, y) auf ihrer linken Seite aufsetzt.
+  // Zuerst hängt sie nach rechts. Wer links wartet, drückt sie zur Rampe hinunter.
+  function scale(p, size, x, y, lead, d, r) {
+    const { L, top, w, out } = SCALES[size];
+    const rest = -0.16 - d * 0.06;
+    const cx = x + (L - lead) * Math.cos(rest);
+    const cy = y + (L - lead) * Math.sin(rest);
+    p.to(cx - L, cy);
+    p.set({ slab: true, arc: true, open: true, look: 'waage', cap: 17, brake: 26, mv: { type: 'scale', rest, top, w: w * (1 - d * 0.12), pivot: 0.5 } });
+    p.flat(2 * L).cut();
+    p.gems.push({ x: cx - L * 0.7, y: cy + 0.9 }, { x: cx + L * 0.6, y: cy + L * 0.6 * Math.sin(top) + 1 });
+    return p.to(cx + L * Math.cos(out), cy + L * Math.sin(out)) && out;
+  }
+
   // Auffahrten. Jede endet an einer Kante und liefert [Richtung, Tempo].
   const ways = {
     rampe: (p, o) => (p.flat(10).cut().set(o).flat(10).bend(9, 0, 0.85).cut(), [0.85]),
@@ -415,6 +448,23 @@
       gateBar(p, LOOPS[spec.shape](TAU + b - a, a), a, b, spec.look, 15, 30);
       p.set({ ...o, slab: true, arc: true, open: true }).bend(9, b, 0.7).cut();
       return [0.7];
+    },
+    waage(p, o, d, r, spec) {
+      const v = 17;
+      p.view = 40;
+      p.flat(12).cut().set({ cap: 13 }).flat(9).cut();
+      let a = scale(p, spec.shape[0], p.x + 3, p.y - 0.6, 2.4, d, r);
+      for (const size of [...spec.shape].slice(1)) {
+        // Mit voller Rampe landet man auf der linken Hälfte der nächsten Waage.
+        const vx = v * Math.cos(a);
+        const vy = v * Math.sin(a);
+        const t = (vy + 0.42 * vx) / 15;
+        for (const u of [0.3, 0.6]) p.gems.push({ x: p.x + vx * t * u, y: p.y + CG + vy * t * u - 7.5 * (t * u) ** 2 });
+        if (d > 0.4) guard(p, r, d, a, v, 15, vx * t * 0.5);
+        a = scale(p, size, p.x + vx * t, p.y + vy * t - 7.5 * t * t, 3.4 - d * 0.6, d, r);
+      }
+      p.view = p.x - p.strips[0].pts[0].x;
+      return [a, v];
     },
     jagd(p, o, d, r) {
       // Hügelstraße mit einer großen Säge im Nacken: wer trödelt, wird eingeholt.
@@ -431,7 +481,8 @@
       p.view = 60;
       p.flat(22).cut().set({ cap: 20 });
       const n = 3 + Math.round(d);
-      p.wall(5, 1.9 + CG + 1.05 + 1.35 - Math.min(0.4, d * 0.55), n * 14 - 4, 0, 0, -1);
+      const y = 1.9 + CG + 1.05 + 1.35 - Math.min(0.4, d * 0.55);
+      for (let i = 0; i < n; i++) p.jaws(7 + i * 14, y, 4.8, 4.6);
       for (let i = 0; i < n; i++) p.hill(14, 1.9);
       p.cut();
       return ways.rampe(p, o);
@@ -797,7 +848,11 @@
           const a = at(t, side);
           const b = at(t + 0.1, side);
           const l = Math.hypot(b.x - a.x, b.y - a.y);
-          p.spikes.push({ a, b, nx: (side * (b.y - a.y)) / l, ny: (-side * (b.x - a.x)) / l });
+          // Hinter dem Motorrad, also über ihm, fahren beide Wände zusammen.
+          const nx = (side * (b.y - a.y)) / l;
+          const ny = (-side * (b.x - a.x)) / l;
+          const shut = half - 0.7;
+          p.spikes.push({ a, b, nx, ny, jaw: { x0: b.x + 2, x1: b.x + 6.5, ox: 0, oy: 0, tx: nx * shut, ty: ny * shut, meet: null } });
         }
         if (p.spikes.length % 4 === 0) p.gems.push(at(t, 0));
       }
@@ -1319,6 +1374,21 @@
           if (st.mt < 0) continue;
           st.mt += DT;
           st.ang = st.mt < 0.12 ? (st.mt / 0.12) * 0.95 : 0.95 * Math.exp(-(st.mt - 0.12) * 1.5);
+        } else if (m.type === 'scale') {
+          // Balkenwaage: Die Seite, auf der man steht, sinkt langsam ab.
+          const on = b.ground && this.strips[b.strip] === st;
+          const arm = clamp((st.px - b.x) / (st.len / 2), -1, 1);
+          const to = on ? m.w * (arm > 0 ? 0.35 + 0.65 * arm : 0.8 * arm) : clamp((m.rest - st.ang) * 1.5, -0.5, 0.5);
+          st.va += (to - st.va) * 4 * DT;
+          st.ang += st.va * DT;
+          if (st.ang > m.top) {
+            if (st.va > 0.1) this.emit('clack', { x: st.px, y: st.py });
+            st.ang = m.top;
+            st.va = 0;
+          } else if (st.ang < m.rest) {
+            st.ang = m.rest;
+            st.va = 0;
+          }
         } else if (m.type === 'see') {
           const on = b.ground && this.strips[b.strip] === st;
           const acc = on ? -(b.x - st.px) * 0.5 : (m.rest - st.ang) * 14;
@@ -1367,6 +1437,15 @@
       return w.orb ? { x: w.x + w.orb * Math.cos(a), y: w.y + w.orb * Math.sin(a) } : { x: w.x, y: w.y + w.amp * Math.sin(a) };
     }
 
+    // Verschiebung einer Stachelleiste, die mit dem Motorrad zufährt
+    jawAt(s) {
+      const j = s.jaw;
+      if (!j) return { x: 0, y: 0 };
+      const u = clamp((this.mx - j.x0) / (j.x1 - j.x0), 0, 1);
+      const w = u * u * (3 - 2 * u);
+      return { x: j.ox * (1 - w) + (j.tx || 0) * w, y: j.oy * (1 - w) + (j.ty || 0) * w };
+    }
+
     // Verfolgersäge: rollt los, sobald man vorbei ist, immer mit demselben Abstand.
     hunt() {
       const h = this.hunts[this.huntNo];
@@ -1406,6 +1485,7 @@
       if (this.dead) return;
       this.t += DT;
       const b = this.b;
+      const was = this.mx;
       this.moveStrips();
       if (b.ground) this.stepGround(hold);
       else this.stepAir(hold);
@@ -1419,11 +1499,14 @@
         }
       }
       for (const s of this.spikes) {
-        if (Math.abs(s.a.x - b.cx) > 5) continue;
+        if (Math.abs(s.a.x - b.cx) > 10) continue;
+        const { x, y } = this.jawAt(s);
+        const j = s.jaw;
+        if (j && j.meet && was <= j.x1 && this.mx > j.x1) this.emit('snap', j.meet);
         const ex = s.b.x - s.a.x;
         const ey = s.b.y - s.a.y;
-        const u = clamp(((b.cx - s.a.x) * ex + (b.cy - s.a.y) * ey) / (ex * ex + ey * ey), 0, 1);
-        if (Math.hypot(b.cx - s.a.x - ex * u, b.cy - s.a.y - ey * u) < 1.05) {
+        const u = clamp(((b.cx - s.a.x - x) * ex + (b.cy - s.a.y - y) * ey) / (ex * ex + ey * ey), 0, 1);
+        if (Math.hypot(b.cx - s.a.x - x - ex * u, b.cy - s.a.y - y - ey * u) < 1.05) {
           this.crash('spike');
           return;
         }
@@ -1448,9 +1531,10 @@
       const m = this.at(b.strip, b.s);
       const st = this.strips[b.strip];
       // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
-      const sv = st.gone || (st.mv && ['see', 'turn'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
+      const sv = st.gone || (st.mv && ['see', 'scale', 'turn'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
       // Merkt sich, ob das Tempo gepasst hat; nach einem Sturz steht der Grund da.
-      this.off = st.tempo ? (st.gone ? -1 : this.pacing(st)) : 0;
+      if (st.mv && st.mv.type === 'scale') this.off = st.ang < st.mv.top * 0.6 ? 2 : 0;
+      else this.off = st.tempo ? (st.gone ? -1 : this.pacing(st)) : 0;
       b.ground = false;
       b.vx = Math.cos(m.h) * b.v + sv.x;
       b.vy = Math.sin(m.h) * b.v + sv.y;
@@ -1479,7 +1563,8 @@
       }
       if (b.v > vmax) b.v -= (b.v - vmax) * 0.9 * DT;
 
-      const { cap, min } = this.strips[b.strip];
+      const { cap, min, brake } = this.strips[b.strip];
+      if (brake && !hold && b.v > 0) b.v = Math.max(0, b.v - brake * DT); // Auf der Waage bleibt man ohne Gas stehen
       if (min && b.v > 0 && b.v < min) b.v = Math.min(min, b.v + 60 * DT); // Bögen halten in Schwung
       if (cap && b.v > cap) b.v = Math.max(cap, b.v - 60 * DT);
       b.s += b.v * DT;

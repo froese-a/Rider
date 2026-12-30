@@ -11,6 +11,14 @@ import '../src/levels.js';
 const { Sim, DT } = globalThis.RiderSim;
 const LEVELS = globalThis.RiderLevels;
 
+// Balkenwaage: ohne Gas warten, bis sie zur Rampe geworden ist, dann losfahren.
+function onScale(sim, slack = 0.03) {
+  const b = sim.b;
+  const st = sim.strips[b.strip];
+  if (!b.ground || !st.mv || st.mv.type !== 'scale') return null;
+  return b.v > 6 && st.ang > st.mv.top * 0.5 && b.s > st.len * 0.12 || st.ang > st.mv.top - slack;
+}
+
 // Rechnet voraus: n Schritte halten (hold) oder nicht, danach Standardverhalten:
 // am Boden Gas, in der Luft nur nach dem Katapult drehen.
 function look(sim, n, hold, steps, auto = true, pace = 99) {
@@ -22,7 +30,7 @@ function look(sim, n, hold, steps, auto = true, pace = 99) {
     const b = c.b;
     if (b.ground) auto = !(kicked = false);
     if (b.free && auto) kicked = true;
-    c.step(i < n ? hold : b.ground ? b.v < pace : kicked && b.rot < 4.4);
+    c.step(onScale(c) ?? (i < n ? hold : b.ground ? b.v < pace : kicked && b.rot < 4.4));
     if (!first) first = c.events.find((e) => e.type === 'land');
     c.events.length = 0;
   }
@@ -79,11 +87,15 @@ function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity
   let pace = 99;
   let was = true;
   let k = 0;
+  let slack = 0.03;
   while (!sim.dead && !sim.won && sim.t < secs && !(sim.b.x > stop && sim.b.ground)) {
     const b = sim.b;
     let hold;
     if (style === 'vollgas') hold = b.ground;
-    else if (b.ground && sim.strips[b.strip].tempo) {
+    else if (onScale(sim) !== null) {
+      hold = onScale(sim, slack);
+      coast = 0;
+    } else if (b.ground && sim.strips[b.strip].tempo) {
       // Tempo-Abschnitt: der Anzeige an der Bahn folgen, der ungenaue Fahrer mit Verzug
       const st = sim.strips[b.strip];
       if (k++ % (human ? 14 : 3) === 0) {
@@ -102,6 +114,7 @@ function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity
       hold = steady ? b.v < steady : coast-- <= 0 && b.v < pace;
     } else {
       if (was) {
+        slack = human ? 0.03 + Math.random() * 0.1 : 0.03;
         left = human ? air(guess(sim), style, true) : air(sim, style, style !== 'flips');
         if (human && left) left += gauss() * 12;
         coast = k = 0;

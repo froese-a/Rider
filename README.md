@@ -17,7 +17,7 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/drehteile.js` | 138 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
+| `src/drehteile.js` | 150 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen, Balkenwaagen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
 | `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
@@ -34,6 +34,9 @@ Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der 
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
 In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Anzeigen gibt es
 bewusst keine. Dafür zoomt die Kamera vorher heraus (`view`), damit man die Stelle früh sieht.
+
+Auf den Balkenwaagen (`waage` in `src/sim.js`) bleibt man ohne Gas stehen. Die Seite unter dem Motorrad sinkt,
+und erst wenn sie unten ist, reicht die Rampe für den Sprung.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
 
