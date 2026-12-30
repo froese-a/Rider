@@ -1,7 +1,7 @@
 # Neon-Stunt-Arcade
 
 Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 100 Level
-mit Kontrollpunkten in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
+in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
 Abhängigkeiten: `index.html` öffnen.
 
 ## Steuerung
@@ -17,24 +17,28 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/levels.js` | Die 100 Level: Abschnitte, Auslosung, Schwierigkeit |
+| `src/drehteile.js` | 150 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen, Balkenwaagen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
+| `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
+| `test/auswahl.mjs` | Stellt die Auswahl je Level neu zusammen, nach gemessener Schwierigkeit |
 
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
-`src/levels.js`, zum Beispiel `'HGL'` für Hügel, Lücke, Looping. Jeder Abschnitt passt hinter jeden.
-Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwierigkeit des Levels.
-Nach einem Sturz bleibt die Strecke gleich. Gleiche Bausteine kommen möglichst nicht kurz hintereinander.
-Sägen, Schaukeln, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
+`src/drehteile.js`. Jeder Abschnitt passt hinter jeden.
+Jedes Level hat seine festen Abschnitte (`KEYS` in `src/levels.js`), und jeder davon sieht dort immer gleich aus.
+Bei jedem Öffnen wird nur die Reihenfolge gemischt. Nach einem Sturz bleibt sie gleich, und es geht am Levelanfang los.
+Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
-In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Striche an der
-Bahn zeigen es an: weiße Pfeile nach vorn heißen Gas, rote zurück heißen loslassen, grün passt.
+In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Anzeigen gibt es
+bewusst keine. Dafür zoomt die Kamera vorher heraus (`view`), damit man die Stelle früh sieht.
+
+Auf den Balkenwaagen (`waage` in `src/sim.js`) bleibt man ohne Gas stehen. Die Seite unter dem Motorrad sinkt,
+und erst wenn sie unten ist, reicht die Rampe für den Sprung.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
-Nach einem Sturz geht es am letzten Kontrollpunkt weiter.
 
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
 weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
@@ -50,7 +54,7 @@ Ein neuer Name in `STORE` setzt nur Spieler ohne Konto zurück. Angemeldete beko
 
 ## Testen
 
-Der Testfahrer plant voraus und muss ankommen, auch aus dem Stand ab jedem Kontrollpunkt. `vollgas` gibt am Boden immer Gas
+Der Testfahrer plant voraus und muss jeden Abschnitt jedes Levels schaffen, langsam und schnell ankommend. `vollgas` gibt am Boden immer Gas
 und tut in der Luft nichts: Ab Level 50 muss er scheitern, sonst ist das Level zu leicht.
 
 ```sh
@@ -61,7 +65,8 @@ node test/bot.mjs endlos flips 6 40   # 6 Runden zu 40 Sekunden
 
 ## Farben
 
-Grün leuchtet alles, was sich dreht (Ring, Balken, Klappen, Wippe). Grüne Pfeile beschleunigen.
+Grün leuchtet alles, was sich unter dem Motorrad dreht. Es steht still, bis das Motorrad darauf ist. Ausnahme sind die
+Weichen in den Loopings: Sie schwenken um, während man durch den Looping fährt. Grüne Pfeile beschleunigen.
 Rot sind Sägen und Stacheln: Berühren heißt Sturz.
 
 ## Punkte und Diamanten

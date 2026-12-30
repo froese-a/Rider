@@ -1,122 +1,142 @@
-// 100 Level aus Abschnitten. Ein Buchstabe = ein Baustein aus sim.js:
+// 100 Level mit fester Auswahl an Abschnitten. Nur die Reihenfolge wird bei jedem
+// Öffnen neu gemischt. Ein Zeichen = ein Abschnitt aus sim.js:
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
-// U Kette aus drei Halbkreisen  E kippende Schalen  Y große Schüssel
-// J Kletterkurven  M Schaukel  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
+// U Kette aus drei Halbkreisen  E drehende Schalen  Y große Schüssel
+// J Kletterkurven  M Kippbalken  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
 // Tempo treffen (zu langsam und zu schnell stürzt): B Stacheltor  1 Trittsteine  2 Bremsplatten  3 Stacheldecke
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
-// | Kontrollpunkt
+// Weichen: 4 gerade  5 gebogen  6 doppelt   7 lange Kippbahn unter Sägen   8 zwei steile Bögen
+// Alle anderen Zeichen stehen für die Abschnitte in drehteile.js.
+// Jedes Level hat einen Abschnitt mit Balkenwaagen (亊事二亍于亏亐云互亓五井).
+// Die Auswahl stellt test/auswahl.mjs zusammen: Ein Abschnitt kommt meist frühestens zehn Level später wieder.
 //
-// Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder
-// hinter jeden. Bei jedem neuen Start werden Auswahl und Reihenfolge gelost.
+// Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder hinter jeden.
 {
-  const SECTIONS = [
-    'HZL', 'GEZ', 'ZHX', 'LGZ', 'XEG', 'EHL', 'UGZ', 'LUH', 'EXU', 'ZUE',
-    'OHZ', 'LOE', 'XOU', 'UOG', 'QEL', 'ZQU', 'OQE', 'LYQ', 'YHO', 'XYE',
-    'UYG', 'VLE', 'HVO', 'QVU', 'XVY', 'FZE', 'UFL', 'OFG', 'YFX', 'JGE',
-    'UJO', 'XJY', 'LJF', 'NEH', 'ZNU', 'ONX', 'VNQ', 'FNJ', 'JNL', 'MUZ',
-    'EMO', 'YML', 'FMX', 'NMJ', 'TLO', 'UTE', 'ZTQ', 'NTM', 'JTF', 'CLE',
-    'OCX', 'QCU', 'YCM', 'FCJ', 'PUG', 'ZPE', 'NPT', 'JPL', 'RLO', 'QRU',
-    'VRN', 'MRY', 'ALE', 'OAQ', 'NAC', 'FAU', 'WUO', 'ZWY', 'JWL', 'SLE',
-    'QSO', 'USF', 'YSN', 'DLO', 'UDQ', 'NDA', 'MDJ', 'ILU', 'ZIY', 'FIE',
-    'OZN', 'QOZ', 'JOF', 'YEU', 'MEQ', 'SZO', 'UZJ', 'NYF', 'EFO', 'IMJ',
-    'DYE', 'RFU', 'TYA', 'WFN',
-    'FZN', 'NIZ', 'ZFO', 'NFI', 'IZF', 'ONZ', 'YNF', 'OFN', 'ZIO', 'FIU',
-    'KUZ', 'OKE', 'YKJ', 'NKX',
-    // Mit Tempo-Abschnitten
-    'E3Z', 'U3G', 'O3X', 'Z3L', 'Y3E', 'F3U', 'Z2O', 'E2J', 'U2Y', 'J2F', 'BZU', 'EBO',
-    'JBE', 'UBM', 'FB3', '1UZ', 'O1E', 'Y1J', '1MB', 'T13', '2N1', 'AB2', 'S3D', 'I2B',
+  const KEYS = [
+    '乁乯乎买乶亊争为',
+    'K事乩A亂H4亄',
+    '临主乽R亇V亍乜',
+    'dij乪乱Z九于',
+    '乭丳乺Wf乿乾二',
+    '举乻亏D乞乬乇T',
+    'hS乷丷乐b互义',
+    's乛乂丹亐wo乚',
+    '乡乲五F乃θσ串x',
+    'a乘亁乀c乕κ久亓',
+    'XJ云5δ乓E乴ε',
+    '乢φQ井亅乩乤Lt',
+    'g2亊乮丼乳乸l1',
+    '亀π买事G么βρ也',
+    'PO亍ψ乒乫ζ亄乆',
+    '乄λpι6之乼乔于',
+    'N临m二习乖丽χY',
+    '亃亏uy丵8M乣乽',
+    '互乚nv丸乹η主乵',
+    '丶νUμ亐Cτ举乌',
+    '3丹乪五乾乜X乓υ',
+    'z亓e乺乶ε乤丳7',
+    '云亇κSθ乸予了亂乡',
+    '乑h乘乮井δ丿GJ乐',
+    'V亊串乳乇丼aFl乆',
+    '事乱xξ乬乗为iA乃',
+    '亍χbNL丷m61W',
+    '于HD乔α乕fr争λ',
+    'ρ习kP乹y二γvφ',
+    '乛sE乽亃亏乌亅乤乷',
+    '乜互q主2丽n乯乙乪',
+    '乭亐π乍也ο久临ωτ',
+    '丵乂乨jwY了乴五乾',
+    '予K乎t举Z亓G乻亀',
+    '乲乵亄乓云乫lS之乳',
+    'Q亂乞oι井乣乖乿乀',
+    'R么U7九C乐T亊亇乏',
+    '事乑乒乇串u丹a丶z争',
+    'p亍乹γυ乢rk乄乊M',
+    'μeθν5αN乌于gc',
+    'ρψd乜nO丸DI二乛',
+    'Jο乼丼q亏丽F乔σ乬',
+    'wY互乴乙了8V乺乷η',
+    'fω丿φ乪乘亅ζj亐亁',
+    '乶乧乚E乎stiZ义五',
+    '4H丳乣亄ξ乱oP亓Q',
+    'ε乏也m乥乍乸2云乻U',
+    'β亀lh争W乫井BI亂',
+    '丶亊临予乑λk乆rκC',
+    'L3N乊事aα举c乿u',
+    '7乗Ap乵书亍么乐γK乡',
+    'ο乹ψvμ乖亇乔习M乮于',
+    'YV乷丹乜乭丽二ρ乨亃乙',
+    '串乪乁ω久乛乺乥χ亏丿φ',
+    '丵乳υ乲tiθ丸I互w6',
+    '亐gQJZ乇九yξ了δE',
+    'S也乶bUO乣乍q亄乯五',
+    '乩σn丼买丳亓义乎之乏m',
+    '乑乄r乧ι云o乬1k乫乃',
+    '井κα乞乌乊λ2T乱4乒',
+    '乨Rp乥a乗η亊乡乵8u',
+    'jeοIAd乂乔Cπ习事',
+    '亍乜丽举乹z乴Yx乢丹h',
+    '么乙于乚ζ亇φPγ予B乺',
+    'τG乘丸ωμ书s乛二7亁临',
+    'DLυθ亏乽QHg乤乧yξ',
+    '互vE亄U1乸丵亅5乭乳乮',
+    '乏q主为丳t乪丶乐J亐ψm',
+    '乑I乬五b乍k乆6乫βl乶',
+    '乌Vλι乖δ久K乃亂亓3义',
+    '丷B云rαν九乊争W乣pσ',
+    '丼井乓C乗乩a买书οuAe',
+    'M也亊o丽z乁乧乀cχYκ',
+    'RX2乙丹乺ζ亇SOγN事',
+    '临T乛j亍丿乥乲τi乘ω乢',
+    '乻乤Z么G于7ξ4y乨εQ',
+    'DυE3乸vπ乕ρ丵二5亁',
+    '亏F乵乼丶m乄举θBq1丳',
+    '乏μ乹w书乂x主乽乍k互予丸',
+    '乳之n乌亅乧乃dβ亐bδι乖',
+    'hp2f乡乞乇乷乊争五乒乐了',
+    '乣ο乥αl亃亓乪tH乱乚J乔',
+    'YIνz云Kχ也买丽义MPC',
+    'φXγζ乎W乨亂乾eSA井亄',
+    'η乴BO乲乬ωj3为丷亊乁丿',
+    '事ZQξ乢乓乤乙R8书么τL',
+    'g丵4υ乆E乧7o丹cU亍ρ',
+    '乮亀乭丶于乛θ乀久mv乩乜乺',
+    '乫乍乑x乵乏乕二k乶乥丸σ6',
+    'qδ习ι乂乯亏λ乿乃I乸D举',
+    '5乞r乡丳乐π互争乨snF乊',
+    'ο乣B之乇乱f亐3乗乼t乔u',
+    'YMχ九乖κ主五J书乳予νP亅',
+    'ψζ乧亂γφ乻亓μ乹d丼Np乚',
+    '1T也乁亁SXη云丿ω乴乲乾e',
+    '乥么ι7丷乮乃ο井GξR乊Z乤',
+    'I亅乙τ乌ρQEq亊5乕争αY',
+    'NUl乏乩hr事vγa乱乨κ乧',
+    'ωλ亍乡χζ乴书V亁M乍丿乫d',
+    'Bιοeu乭于w乲ξ义乥乇D3',
   ];
-  // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { 3: 7, 2: 10, B: 12, 1: 15, H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
-  // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
-  // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
-  const RISK = {
-    B: [0.33, 0.4, 0.43, 0.5, 0.58, 0.6, 0.6],
-    1: [0.27, 0.32, 0.37, 0.4, 0.4, 0.4, 0.4],
-    2: [0.1, 0.17, 0.25, 0.3, 0.45, 0.5, 0.57],
-    3: [0.13, 0.13, 0.17, 0.2, 0.23, 0.23, 0.23],
-    G: [0, 0, 0.03, 0.03, 0.03, 0.04, 0.05],
-    Z: [0, 0, 0, 0, 0.03, 0.03, 0.05],
-    O: [0, 0, 0, 0.02, 0.03, 0.05, 0.1],
-    E: [0.02, 0.02, 0.03, 0.04, 0.05, 0.05, 0.06],
-    U: [0, 0, 0.05, 0.12, 0.13, 0.18, 0.18],
-    Y: [0, 0, 0.13, 0.17, 0.27, 0.4, 0.45],
-    J: [0, 0, 0, 0, 0, 0, 0],
-    M: [0, 0, 0.04, 0.05, 0.05, 0.1, 0.14],
-    F: [0, 0, 0, 0, 0.03, 0.05, 0.05],
-    Q: [0, 0, 0.1, 0.07, 0.07, 0.13, 0.17],
-    N: [0, 0, 0, 0, 0.05, 0.2, 0.25],
-    T: [0, 0, 0, 0, 0, 0, 0],
-    A: [0, 0, 0, 0.03, 0.04, 0.07, 0.14],
-    S: [0, 0, 0.03, 0.04, 0.09, 0.1, 0.1],
-    D: [0, 0, 0.02, 0.02, 0.03, 0.03, 0.03],
-    I: [0.2, 0.22, 0.25, 0.28, 0.33, 0.4, 0.4],
-    C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
-  };
-  // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
-  const BASE = { B: 0.03, 1: 0.03, 2: 0.03, 3: 0.03, E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
-
-  function risk(key, d) {
-    const q = RISK[key];
-    if (!q) return BASE[key];
-    const u = Math.min(5.999, d * 5);
-    const i = Math.floor(u);
-    return BASE[key] + q[i] + (q[i + 1] - q[i]) * (u - i);
-  }
-  const danger = (track, d) => [...track].reduce((s, k) => s + (k === '|' ? 0 : risk(k, d)), 0);
-
-  const COUNT = 100;
-  const LEVELS = Array.from({ length: COUNT }, (_, n) => {
-    const t = n / (COUNT - 1);
+  const LEVELS = KEYS.map((keys, n) => {
+    const t = n / (KEYS.length - 1);
     return {
       name: ['Neonstadt', 'Glutschlucht', 'Kristallhöhle', 'Orbit'][Math.floor(n / 25)],
       world: Math.floor(n / 25),
-      d: 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65), // steigt früh und wird dann flacher
-      parts: 3 + Math.round(t * 4),
-      sections: SECTIONS.filter((s) => [...s].every((k) => FROM[k] <= n)),
-      // Weniger Kontrollpunkte gegen Ende
-      keep: 1 - 0.65 * Math.max(0, 2 * t - 1),
-      target: 0.1 + 3 * t + 3.4 * t ** 2.5,
+      d: Math.min(1, 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65)), // steigt früh und wird dann flacher
+      seed: 1000 + n, // bestimmt die feste Gestalt der Abschnitte
+      keys,
     };
   });
 
-  // Zählt gleiche Bausteine, die weniger als sechs Plätze auseinanderliegen
-  function repeats(all) {
-    let n = 0;
-    for (let i = 1; i < all.length; i++) {
-      for (let k = Math.max(0, i - 5); k < i; k++) if (all[k] === all[i]) n += i - k < 3 ? 2 : 1;
+  // Mischt die Reihenfolge der Abschnitte von Level i.
+  LEVELS.draw = (i, seed) => {
+    const keys = [...LEVELS[i].keys];
+    let b = (seed >>> 0) % 2147483646 + 1;
+    const next = () => (b = (b * 48271) % 2147483647) / 2147483647;
+    next();
+    for (let k = keys.length - 1; k > 0; k--) {
+      const m = Math.floor(next() * (k + 1));
+      [keys[k], keys[m]] = [keys[m], keys[k]];
     }
-    return n;
-  }
-
-  // Lost eine Strecke für Level i aus: 80 Vorschläge, der passendste gewinnt.
-  function draw(i, seed) {
-    const l = LEVELS[i];
-    let a = (seed >>> 0) % 2147483646 + 1;
-    const rand = () => (a = (a * 48271) % 2147483647) / 2147483647;
-    rand();
-    let best = null;
-    for (let k = 0; k < 80; k++) {
-      const list = [];
-      while (list.length < l.parts) {
-        const s = l.sections[Math.floor(rand() * l.sections.length)];
-        if (l.sections.length <= l.parts || !list.includes(s)) list.push(s);
-      }
-      // Passt die Schwierigkeit, und wiederholt sich möglichst wenig?
-      const all = list.join('');
-      const off = Math.abs(danger(all, l.d) - l.target) / l.target + 0.08 * repeats(all) + 0.6 * (list.length - new Set(list).size);
-      if (!best || off < best.off) best = { off, list };
-    }
-    const checks = Math.max(2, Math.round((l.parts - 1) * l.keep));
-    let track = best.list[0];
-    for (let k = 1; k < l.parts; k++) {
-      const at = Math.floor((k * checks) / (l.parts - 1)) > Math.floor(((k - 1) * checks) / (l.parts - 1));
-      track += (at ? '|' : '') + best.list[k];
-    }
-    return { ...l, track, seed, danger: danger(track, l.d) };
-  }
-
+    return { ...LEVELS[i], track: keys.join('') };
+  };
   globalThis.RiderLevels = LEVELS;
-  LEVELS.draw = draw;
 }

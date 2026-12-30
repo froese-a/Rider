@@ -14,8 +14,6 @@ h1, h2, #score, #mult, .main { font-weight: 800; font-style: italic; }
 #hud { top: 0; padding: 18px 20px; }
 #bar { height: 5px; background: rgb(255 255 255 / .16); max-width: 460px; margin: 0 auto 10px; transform: skewX(-20deg); }
 #bar { position: relative; }
-#bar b { position: absolute; top: -4px; width: 5px; height: 13px; margin-left: -2px; background: #8d90ab; }
-#bar b.on { background: #fff; box-shadow: 0 0 8px var(--a); }
 #bar i { display: block; height: 100%; width: 100%; background: var(--a); transform-origin: 0 0; transform: scaleX(0); }
 .endless #bar, .home #hud { display: none; }
 #score { font-size: 80px; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 26px var(--a); }
