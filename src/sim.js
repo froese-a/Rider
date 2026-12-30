@@ -335,6 +335,19 @@
     rad: (T, R) => ({ turn: 2.45, hub: 'c1', loop: true, segs: [[2.5, 0], [(R || 8) * (T + TAU - 2.45), T + TAU - 2.45]] }),
   };
 
+  // Setzt den Stift dorthin, wo ein Bogen beginnen muss, damit das Motorrad t Sekunden
+  // nach dem Absprung (Richtung a, Tempo v) fast ohne Winkel aufsetzt. lead = so weit
+  // vor dem Aufsetzpunkt, soft = Winkel zur Flugbahn. Liefert die Richtung am Anfang.
+  function meet(p, a, v, g, t, lead, soft) {
+    const vx = v * Math.cos(a);
+    const vy = v * Math.sin(a) - g * t;
+    const h = Math.atan2(vy, vx) + soft;
+    p.to(
+      p.x - Math.sin(a) * CG + vx * t + Math.sin(h) * CG - Math.cos(h) * lead,
+      p.y + Math.cos(a) * CG + (v * Math.sin(a) - (g * t) / 2) * t - Math.cos(h) * CG - Math.sin(h) * lead,
+    );
+    return h;
+  }
   // Landung 5.5 tiefer nach einem Absprung mit Richtung a
   function landing(p, a, v, g) {
     const vy = v * Math.sin(a);
@@ -661,7 +674,7 @@
       p.move(w, -drop).runout(10, 2);
       p.flat(Math.max(14, reach(q, 0.55, drop) * 0.85 - w - 10)).cut();
     },
-    looping(p, r, d) {
+    looping(p, r, d, q) {
       // Offener Looping in der Luft. Wo sich Hin- und Rückweg kreuzen würden, ist
       // keine Bahn: durch die Lücke hinein, herum, durch dieselbe Lücke hinaus.
       const R = 4.6 + r() * 0.6;
@@ -669,23 +682,28 @@
       const down = TAU - 0.52; // Richtung hinaus
       const gap = 3.5 + d * 0.3;
       p.flat(16).cut();
-      p.set({ boost: 24 - d * 3 }).flat(3).bend(6.5, 0, up).curve(1.5, (t) => [1.5 * Math.cos(up) * t, 1.5 * Math.sin(up) * t]).cut();
-      const { x, y } = p;
+      const v = 24 - d * 3;
+      p.set({ boost: v, cap: v }).flat(3).bend(6.5, 0, up).curve(1.5, (t) => [1.5 * Math.cos(up) * t, 1.5 * Math.sin(up) * t]).cut();
       const long = R * 1.226 - gap; // gerade Stücke bis kurz vor die Kreuzung
       const line = (a) => p.curve(long, (t) => [long * Math.cos(a) * t, long * Math.sin(a) * t]);
-      p.move(2 * gap * Math.cos(up) + 0.2, 2 * gap * Math.sin(up)).set({ slab: true, arc: true, open: true });
-      line(up).bend(R, up, down);
-      line(down).loopFrom(0);
-      const c = [p.x, p.y]; // Ende des Loopings
+      // Der Einflug liegt auf der Flugbahn, die Bahn legt sich von rechts an die Räder.
+      const h = meet(p, up, v, q.gravity, (2 * gap + 1.5) / v, 2.4, 0.13);
+      p.set({ slab: true, arc: true, open: true });
+      line(h).bend(R, h, down).loopFrom(0);
       const n = p.cur.pts.length;
       for (const u of [0.3, 0.42, 0.54, 0.66]) {
-        const q = p.cur.pts[Math.round(n * u)];
+        const e = p.cur.pts[Math.round(n * u)];
         const o = p.cur.pts[Math.round(n * u) + 1];
-        const l = Math.hypot(o.x - q.x, o.y - q.y);
-        p.gems.push({ x: q.x - (o.y - q.y) / l, y: q.y + (o.x - q.x) / l });
+        const l = Math.hypot(o.x - e.x, o.y - e.y);
+        p.gems.push({ x: e.x - (o.y - e.y) / l, y: e.y + (o.x - e.x) / l });
       }
-      p.cut().to(x + 1.3, Math.min(y, c[1] - 0.6) - 0.6);
-      p.set({ slab: true, arc: true }).curve(6, (t) => [6 * Math.cos(0.36) * t, -6 * Math.sin(0.36) * t]).bend(9, -0.36, 0.55).cut();
+      p.cut();
+      // Das letzte Stück gibt immer dasselbe Tempo mit, deshalb passt der nächste Bogen genau.
+      const w = 18;
+      p.set({ slab: true, arc: true, open: true, min: w - 0.5, cap: w + 0.5 });
+      line(down).loopFrom(0).cut();
+      const e = meet(p, down - TAU, w, q.gravity, 0.62, 3.4, 0.16);
+      p.set({ slab: true, arc: true, open: true }).curve(4.5, (t) => [4.5 * Math.cos(e) * t, 4.5 * Math.sin(e) * t]).bend(11, e, 0.55).cut();
       p.move(11 + d * 3, -4).runout(12, 3).flat(24).cut();
     },
     klappe(p, r, d) {
@@ -790,11 +808,13 @@
       const up = 0.87;
       const cap = 17 + Math.max(0, d - 0.25) * (0.4 + r() * 2.4);
       const amp = Math.max(0, d - 0.25) * 1.2;
-      p.flat(10).cut().set({ cap }).flat(8).bend(9, 0, up).cut();
+      p.flat(10).cut().set({ cap, min: 16.5 }).flat(8).bend(9, 0, up).cut();
       for (let i = 0; i < n; i++) {
         p.arc(1.15, 17, 15, 3);
         const mv = amp ? { type: 'slide', amp, w: 1.4 + d * 0.6, ph: r() * TAU } : undefined;
-        p.move(15, -0.8).set({ slab: true, arc: true, cap, min: 16.5, mv }).bend(8.6 + r() * 0.8, -0.92, up).cut();
+        const h = meet(p, up, 16.8, 15, 1.6, 3.6, 0.18);
+        const rad = 8.6 + r() * 0.8;
+        p.set({ slab: true, arc: true, cap, min: 16.5, mv }).curve(4, (t) => [4 * Math.cos(h) * t, 4 * Math.sin(h) * t]).bend(rad, h, up).cut();
       }
       p.arc(1.15, 17, 15, 3);
       p.move(8, -5).runout(12, 3).flat(22).cut();
@@ -886,13 +906,13 @@
       // Der untere Halbkreis hat dort eine Lücke, wo es vorher hochging.
       const a = Math.asin(3 / R);
       p.to(x0 - 2 * r1, cy);
-      arc().bend(R, -Q, -a).cut();
-      p.move(5.2, -5.2 * Math.tan(a) - 0.3);
-      arc().bend(R, -a, 1.1).cut();
+      arc({ min: 21, cap: 21.5 }).bend(R, -Q, -a).cut();
+      const b = meet(p, -a, 21.3, 15, 0.26, 2, 0.16);
+      arc({ min: 20.5, cap: 21 }).bend(R, b, 1.1).cut();
       p.arc(1.9, 19, 15, 4);
-      if (d > 0.3) p.cross(13, 1.96, 23, 15, 0.9 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.4 + d * 0.4), 5, 1.4 + d * 0.4);
-      p.move(20 + d, -0.5);
-      arc({ open: false }).bend(10, -1, 0).flat(4).cut();
+      if (d > 0.3) p.cross(13, 1.96, 20.8, 15, 0.9 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.4 + d * 0.4), 5, 1.4 + d * 0.4);
+      const h = meet(p, 1.1, 20.8, 15, 2.2, 4.6, 0.18);
+      arc().curve(5.6, (t) => [5.6 * Math.cos(h) * t, 5.6 * Math.sin(h) * t]).bend(12, h, 0).flat(4).cut();
       p.flat(16).cut();
     },
     schale(p, r, d, q) {
@@ -924,7 +944,8 @@
       // Sturz in eine große Schüssel, mit viel Schwung auf der anderen Seite hinaus.
       const R = 12 + r() * 2;
       p.flat(d > 0.25 ? 26 : 12).cut().set({ cap: 13 + d }).flat(8).cut();
-      p.move(8.5, -7).set({ slab: true, arc: true }).bend(R, -1.3, 0.9).cut();
+      const h = meet(p, 0, 13 + d * 0.5, 15, 1.15, 3, 0.16);
+      p.set({ slab: true, arc: true, open: true }).curve(3.5, (t) => [3.5 * Math.cos(h) * t, 3.5 * Math.sin(h) * t]).bend(R, h, 0.9).cut();
       p.arc(1.26, 21, 15, 5);
       if (d > 0.25) p.cross(14, 1.26, 22, 15, 0.9 + d * 0.6, (r() < 0.6 ? -1 : 1) * (3.7 + d * 0.3), 5, 1.4 + d * 0.4);
       p.move(19 + d, -5).runout(12, 3).flat(22).cut();
