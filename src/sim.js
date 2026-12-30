@@ -319,7 +319,8 @@
     halbrad: (T, R) => ({ turn: 0.85, hub: 'c1', segs: [[5, 0], [(R || 14) * (T - 0.85), T - 0.85], [8, 0]] }),
     sichel: (T, R) => ({ turn: 0.7, hub: 'c1', segs: [[4, 0], [(R || 9.5) * (T - 0.7), T - 0.7], [3, 0]] }),
     senke: (T, R) => ({ turn: -0.4, hub: 'c1', segs: [[3, 0], [(R || 9) * (T + 0.4), T + 0.4]] }),
-    rad: (T, R) => ({ turn: 1.75, hub: 'c1', loop: true, segs: [[2.5, 0], [(R || 6.5) * (T + TAU - 1.75), T + TAU - 1.75]] }),
+    // Die Öffnung ist gut ein Drittel des Rads, damit man bequem hineinfliegt.
+    rad: (T, R) => ({ turn: 2.45, hub: 'c1', loop: true, segs: [[2.5, 0], [(R || 8) * (T + TAU - 2.45), T + TAU - 2.45]] }),
   };
 
   // Landung 5.5 tiefer nach einem Absprung mit Richtung a
@@ -386,7 +387,7 @@
   const LOOPS = {
     oval: (T, a) => [[5 * (Math.PI - a), Math.PI - a], [9, 0], [5 * (T - Math.PI + a), T - Math.PI + a]],
     dreieck: (T) => [[3.8 * (T / 3), T / 3], [7, 0], [3.8 * (T / 3), T / 3], [7, 0], [3.8 * (T / 3), T / 3]],
-    tropfen: (T) => [[11 * 0.4, 0.4], [5.5 * (T - 0.8), T - 0.8], [11 * 0.4, 0.4]],
+    tropfen: (T) => [[11 * 0.4, 0.4], [7 * (T - 0.8), T - 0.8], [11 * 0.4, 0.4]],
     wabe: (T) => Array.from({ length: 9 }, (_, i) => (i % 2 ? [3.4, 0] : [3.6 * (T / 5), T / 5])),
   };
   // Looping mit gebogener Weiche: Das grüne Bodenstück gleitet auf dem Kreis zurück.
@@ -614,7 +615,7 @@
       const R = 4.6 + r() * 0.6;
       const up = 1.25; // Richtung hinein
       const down = TAU - 0.52; // Richtung hinaus
-      const gap = 2.1 + d * 0.9;
+      const gap = 3.5 + d * 0.3;
       p.flat(16).cut();
       p.set({ boost: 24 - d * 3 }).flat(3).bend(6.5, 0, up).curve(1.5, (t) => [1.5 * Math.cos(up) * t, 1.5 * Math.sin(up) * t]).cut();
       const { x, y } = p;
@@ -631,7 +632,7 @@
         const l = Math.hypot(o.x - q.x, o.y - q.y);
         p.gems.push({ x: q.x - (o.y - q.y) / l, y: q.y + (o.x - q.x) / l });
       }
-      p.cut().to(x + 0.3, Math.min(y, c[1] - 0.6));
+      p.cut().to(x + 1.3, Math.min(y, c[1] - 0.6) - 0.6);
       p.set({ slab: true, arc: true }).curve(6, (t) => [6 * Math.cos(0.36) * t, -6 * Math.sin(0.36) * t]).bend(9, -0.36, 0.55).cut();
       p.move(11 + d * 3, -4).runout(12, 3).flat(24).cut();
     },
@@ -827,10 +828,10 @@
       for (const a of [2.1, 3.1, 4.1]) p.gems.push({ x: x0 - r1 + Math.sin(a) * (r1 - 1), y: cy + 0.6 + d - Math.cos(a) * (r1 - 1) });
       p.bend(r1, Q, 3 * Q).loopFrom(0).cut();
       // Der untere Halbkreis hat dort eine Lücke, wo es vorher hochging.
-      const a = Math.asin(2.2 / R);
+      const a = Math.asin(3 / R);
       p.to(x0 - 2 * r1, cy);
       arc().bend(R, -Q, -a).cut();
-      p.move(3.3, -3.3 * Math.tan(a) - 0.3);
+      p.move(5.2, -5.2 * Math.tan(a) - 0.3);
       arc().bend(R, -a, 1.1).cut();
       p.arc(1.9, 19, 15, 4);
       if (d > 0.3) p.cross(13, 1.96, 23, 15, 0.9 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.4 + d * 0.4), 5, 1.4 + d * 0.4);
@@ -962,8 +963,8 @@
       const t = (20 * Math.sin(0.45) + 20 * Math.cos(0.45) * 0.36) / q.gravity;
       p.move(20 * Math.cos(0.45) * t - 5, 20 * Math.sin(0.45) * t - (q.gravity * t * t) / 2 + 0.9);
       p.set({ slab: true, arc: true, open: true, min: 16 });
-      line(p, 10, -0.26).cut();
-      gateArc(p, R, -0.26, out, 1.35, r() < 0.5 ? 'zahn' : '', hold(d));
+      line(p, 17, -0.26).cut();
+      gateArc(p, R, -0.26, out, 2.1, r() < 0.5 ? 'zahn' : '', hold(d));
       p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
       line(p, 2.5, out).cut();
       guard(p, r, d, out, 16.7, q.gravity, 9);
@@ -979,7 +980,7 @@
       p.set({ slab: true, arc: true, open: true, min: 15 }).bend(16, b, a);
       line(p, 5.5, a).cut(); // Abstand, damit sich die Loopings nicht überschneiden
       const out = 0.26 + r() * 0.12;
-      gateArc(p, 7.2 + r() * 0.8, a, out, 1.32, look, hold(d));
+      gateArc(p, 7.2 + r() * 0.8, a, out, 2.1, look, hold(d));
       p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
       line(p, 2.5, out).cut();
       guard(p, r, d, out, 16.7, q.gravity, 9);
