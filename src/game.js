@@ -117,11 +117,13 @@
     const b = sim.b;
     prev = { x: b.x, y: b.y, a: b.a };
   };
-  // again: dieselbe Strecke noch einmal von vorn. Sonst wird die Reihenfolge der
-  // Abschnitte neu gemischt; welche Abschnitte ein Level hat, steht fest.
+  // Jeder Versuch mischt die Reihenfolge der Abschnitte neu; welche Abschnitte ein
+  // Level hat, steht fest. again: Versuch nach einem Sturz, zählt weiter.
   let level = null;
   function fresh(again) {
-    if (!again) level = sel.mode === 'level' ? LEVELS.draw(sel.i, (Math.random() * 2 ** 31) >>> 0) : null;
+    const old = level && level.track;
+    do level = sel.mode === 'level' ? LEVELS.draw(sel.i, (Math.random() * 2 ** 31) >>> 0) : null;
+    while (level && level.track === old);
     sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
     setWorld(level ? level.world : 0);
     time = 0;
@@ -329,6 +331,7 @@
       $('tap').textContent = 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
       earn(0);
+      $('again').hidden = true; // ein Tipp startet schon neu gemischt
       setMode('over');
     } else if (e.type === 'gem') {
       audio.gem(sim.gemsGot);
@@ -364,6 +367,7 @@
       burst(b.x + 4 + n * 4, b.y + 5 + (n % 2) * 3, 26, 12, n % 2 ? pal.a : pal.b, { life: 1.3 });
       rings.push({ x: b.x + 4 + n * 4, y: b.y + 5 + (n % 2) * 3, t: -n * 0.12, r: 6, color: n % 2 ? pal.a : pal.b });
     }
+    $('again').hidden = false;
     setMode('won');
   }
 

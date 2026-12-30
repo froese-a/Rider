@@ -29,7 +29,7 @@ Abhängigkeiten: `index.html` öffnen.
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
 `src/drehteile.js`. Jeder Abschnitt passt hinter jeden.
 Jedes Level hat seine festen Abschnitte (`KEYS` in `src/levels.js`), und jeder davon sieht dort immer gleich aus.
-Bei jedem Öffnen wird nur die Reihenfolge gemischt. Nach einem Sturz bleibt sie gleich, und es geht am Levelanfang los.
+Bei jedem Versuch, auch nach einem Sturz, wird die Reihenfolge neu gemischt, und es geht am Levelanfang los.
 Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
 In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Anzeigen gibt es

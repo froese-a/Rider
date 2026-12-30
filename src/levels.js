@@ -1,5 +1,5 @@
 // 100 Level mit fester Auswahl an Abschnitten. Nur die Reihenfolge wird bei jedem
-// Öffnen neu gemischt. Ein Zeichen = ein Abschnitt aus sim.js:
+// Versuch neu gemischt. Ein Zeichen = ein Abschnitt aus sim.js:
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
 // U Kette aus drei Halbkreisen  E drehende Schalen  Y große Schüssel
 // J Kletterkurven  M Kippbalken  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
