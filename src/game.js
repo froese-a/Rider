@@ -1,13 +1,18 @@
 // Darstellung, Eingabe, Menüs. Die Regeln stehen in sim.js, die Welten in art.js.
 {
   const { Sim, DT, WB, CG, TAU, clamp } = globalThis.RiderSim;
-  const { WORLDS, backdrop, alpha, canvas: makeCanvas } = globalThis.RiderArt;
+  const { WORLDS, backdrop, scenery, alpha, canvas: makeCanvas } = globalThis.RiderArt;
   const { BIKES, TRAILS, paint, trail: paintTrail } = globalThis.RiderBikes;
   const LEVELS = globalThis.RiderLevels;
   const audio = globalThis.RiderAudio;
   const $ = (id) => document.getElementById(id);
   const canvas = $('game');
   const M = canvas.getContext('2d', { alpha: false });
+
+  // Leichte Version für alte Geräte (?leicht in der Adresse): dieselben Regeln und derselbe
+  // Spielstand, aber ohne Lichtschein-Ebenen, mit weniger Bildpunkten und weniger Funken.
+  const lite = new URLSearchParams(location.search).has('leicht');
+  document.documentElement.classList.toggle('leicht', lite);
 
   const REASONS = {
     head: 'Auf dem Dach gelandet',
@@ -275,6 +280,7 @@
   // ---- Ereignisse aus der Simulation ----
   function burst(x, y, n, speed, color, o = {}) {
     if (opts.calm) n = Math.ceil(n / 4);
+    else if (lite) n = Math.ceil(n / 2.5);
     for (let i = 0; i < n; i++) {
       const a = (o.dir ?? 0) + (Math.random() - 0.5) * (o.arc ?? TAU);
       const v = speed * (0.25 + Math.random());
@@ -286,7 +292,8 @@
         shard: o.shard ? 0.25 + Math.random() * 0.6 : 0,
       });
     }
-    if (parts.length > 260) parts.splice(0, parts.length - 260);
+    const most = lite ? 90 : 260;
+    if (parts.length > most) parts.splice(0, parts.length - most);
   }
   function float(text, size, color) {
     floats = floats.slice(-1);
@@ -403,7 +410,7 @@
   // ---- Takt ----
   let slow = 0;
   let frames = 0;
-  let quality = Math.min(2, devicePixelRatio || 1);
+  let quality = Math.min(lite ? 1.5 : 2, devicePixelRatio || 1);
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000 || 0;
@@ -416,7 +423,7 @@
       slow += raw;
       if (frames === 90) {
         if (slow / 90 > 0.0205 && quality > 1) {
-          quality = Math.max(1, quality - 0.5);
+          quality = Math.max(1, quality - (lite ? 0.25 : 0.5));
           resize();
         }
         frames = slow = 0;
@@ -485,7 +492,7 @@
       }
     }
     // Fahrtwind
-    if (!opts.calm && mode === 'ride' && speed > 21 && streaks.length < 16 && Math.random() < dt * (speed - 18) * 3) {
+    if (!opts.calm && !lite && mode === 'ride' && speed > 21 && streaks.length < 16 && Math.random() < dt * (speed - 18) * 3) {
       streaks.push({ x: 1.1, y: Math.random(), v: 1.6 + Math.random() * 1.6, l: 0.08 + Math.random() * 0.16 });
     }
     for (const s of streaks) s.x -= s.v * dt;
@@ -526,6 +533,7 @@
 
   // ---- Zeichenflächen ----
   // E trägt alles Leuchtende. Verkleinert und addiert ergibt es den Lichtschein.
+  // Die leichte Version zeichnet stattdessen alles direkt ins Bild (e2 ist dann M).
   let W = 0;
   let H = 0;
   let S = 1;
@@ -537,6 +545,10 @@
     H = canvas.clientHeight || innerHeight;
     canvas.width = Math.round(W * quality);
     canvas.height = Math.round(H * quality);
+    if (lite) {
+      e2 = M;
+      return;
+    }
     E = makeCanvas(canvas.width, canvas.height);
     e2 = E.getContext('2d');
     blur = [4, 8, 16, 32].map((d) => {
@@ -571,7 +583,36 @@
   }
 
   // ---- Strecke ----
+  let viewL = -1e9; // sichtbarer Bereich, nur in der leichten Version gesetzt
+  let viewR = 1e9;
+  // Leichte Version: lässt weg, was außerhalb des Bildes liegt, und fasst gerade Stücke zusammen.
+  // Die Abweichung bleibt unter einem Bildpunkt.
+  function traceLite(g, pts, from, to) {
+    while (from < to && pts[from + 1].x < viewL) from++;
+    while (to > from && pts[to - 1].x > viewR) to--;
+    let at = from;
+    let dx = 0;
+    let dy = 0;
+    for (let i = from; i <= to; i++) {
+      const p = pts[i];
+      if (i === from) g.moveTo(X(p.x), Y(p.y));
+      if (i === to) {
+        if (i > from) g.lineTo(X(p.x), Y(p.y));
+        return;
+      }
+      const ex = pts[i + 1].x - p.x;
+      const ey = pts[i + 1].y - p.y;
+      const l = Math.hypot(ex, ey) || 1;
+      const turned = Math.abs(dx * ey - dy * ex) > 0.03 * l || dx * ex + dy * ey <= 0;
+      if (i > from && !turned && i - at < 8) continue;
+      if (i > from) g.lineTo(X(p.x), Y(p.y));
+      at = i;
+      dx = ex / l;
+      dy = ey / l;
+    }
+  }
   function trace(g, pts, from, to) {
+    if (lite) return traceLite(g, pts, from, to);
     for (let i = from; i <= to; i++) {
       if (i === from) g.moveTo(X(pts[i].x), Y(pts[i].y));
       else g.lineTo(X(pts[i].x), Y(pts[i].y));
@@ -581,6 +622,12 @@
     e2.lineJoin = e2.lineCap = 'round';
     e2.beginPath();
     trace(e2, pts, from, to);
+    if (lite) {
+      // Breiter, blasser Strich als Ersatz für den Lichtschein
+      e2.strokeStyle = alpha(color, 0.14);
+      e2.lineWidth = w * 5;
+      e2.stroke();
+    }
     e2.strokeStyle = alpha(color, 0.28);
     e2.lineWidth = w * 2.4;
     e2.stroke();
@@ -1003,6 +1050,15 @@
       M.lineTo(X(q.x) + (i === top.length - 1 ? 0.8 : 0), Y(q.y - deep));
     }
     M.closePath();
+    if (lite) {
+      const q = M.createLinearGradient(0, Y(hi), 0, Y(hi - 13));
+      q.addColorStop(0, mixHex(pal.block, pal.a, 0.34));
+      q.addColorStop(0.35, mixHex(pal.block, pal.b, 0.13));
+      q.addColorStop(1, pal.block);
+      M.fillStyle = q;
+      M.fill();
+      return;
+    }
     M.fillStyle = alpha(pal.block, 0.93);
     M.fill();
     const f = M.createLinearGradient(0, Y(hi), 0, Y(hi - 13));
@@ -1123,12 +1179,29 @@
     }
   }
 
+  // Lichtfleck hinter dem Motorrad, einmal je Farbe gezeichnet
+  const halos = {};
+  function halo(g) {
+    const color = WORLDS[world].a;
+    let c = halos[color];
+    if (!c) {
+      c = halos[color] = makeCanvas(96, 96);
+      const q = c.getContext('2d');
+      const f = q.createRadialGradient(48, 48, 0, 48, 48, 48);
+      f.addColorStop(0, alpha(color, 0.45));
+      f.addColorStop(1, alpha(color, 0));
+      q.fillStyle = f;
+      q.fillRect(0, 0, 96, 96);
+    }
+    g.drawImage(c, -2.4, -1.7, 4.8, 4.8);
+  }
   function drawBike(g, x, y, a) {
     g.save();
     g.translate(X(x), Y(y));
     g.scale(S, -S);
     g.rotate(a);
     if (g === e2) {
+      if (lite) halo(g);
       // Scheinwerfer
       const f = g.createLinearGradient(1.1, 0, 7, 0);
       f.addColorStop(0, 'rgba(255,255,255,.28)');
@@ -1193,20 +1266,25 @@
     const b = sim.b;
     M.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     e2.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    e2.clearRect(0, 0, W, H);
+    if (!lite) e2.clearRect(0, 0, W, H);
     const wide = Math.max(1, W / H / 0.75);
     S = W / (cam.w * wide);
     const still = W / (22 * wide); // fester Maßstab für den Hintergrund
     const j = shake * shake * 1.8;
     ox = cam.x + (Math.random() - 0.5) * j;
     oy = cam.y + (Math.random() - 0.5) * j;
-    if (fade) {
+    if (lite) backdrop(M, world, W, H, scroll * still, cam.y * still, 1);
+    else if (fade) {
       backdrop(M, fade.from, W, H, scroll * still, cam.y * still, 1);
       backdrop(M, world, W, H, scroll * still, cam.y * still, fade.t);
     } else backdrop(M, world, W, H, scroll * still, cam.y * still, 1);
 
     const left = ox - W / S / 2 - 6;
     const right = ox + W / S / 2 + 6;
+    if (lite) {
+      viewL = left;
+      viewR = right;
+    }
     const lw = Math.max(3, 0.2 * S) * (1 + (opts.calm ? 0 : audio.beat() * 0.12));
     const seen = [];
     for (let i = Math.max(0, sim.low - 6); i < sim.strips.length; i++) {
@@ -1272,10 +1350,12 @@
       e2.strokeStyle = 'rgba(255,255,255,.22)';
       e2.stroke();
     }
-    M.drawImage(E, 0, 0, W, H);
-    bloom();
-    // Noch einmal scharf über den Lichtschein, sonst überstrahlt es.
-    if (!sim.dead) drawBike(M, ...pose);
+    if (!lite) {
+      M.drawImage(E, 0, 0, W, H);
+      bloom();
+      // Noch einmal scharf über den Lichtschein, sonst überstrahlt es.
+      if (!sim.dead) drawBike(M, ...pose);
+    }
 
     drawSigns(left, right);
     M.textAlign = 'center';
@@ -1395,7 +1475,7 @@
     g.translate(x, y);
     g.scale(s, -s);
     if (big) g.shadowColor = BIKES[bike].color;
-    if (big) g.shadowBlur = 18 * r;
+    if (big && !lite) g.shadowBlur = 18 * r;
     paint(g, bike, big ? -clock * 9 : 0.3, 0);
   }
   function showGarage() {
@@ -1485,10 +1565,16 @@
   resize();
   home();
   requestAnimationFrame(frame);
+  // Alle Welten vorab zeichnen, sonst stockt der Farbwechsel im Endlosmodus.
+  if (lite) WORLDS.forEach((_, i) => setTimeout(() => scenery(i, W, H), 400 + i * 250));
 
   // ---- Games-Konto: eine Anmeldung für alle Spiele, siehe README im Repository Games ----
   if (konto) {
     $('konto').hidden = false;
+    // Wechsel zwischen beiden Versionen, nur auf der Website
+    $('version').hidden = false;
+    $('version').textContent = lite ? 'Zur normalen Version' : 'Zur Version für alte Geräte';
+    $('version').addEventListener('click', () => { location.href = location.pathname + (lite ? '' : '?leicht'); });
     $('konto').addEventListener('click', () => konto.oeffne());
     konto.spiel({
       id: 'neon-stunt',

@@ -47,6 +47,12 @@ Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen 
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
 weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 
+## Leichte Version für alte Geräte
+
+`index.html?leicht`, gedacht für Geräte wie das iPhone X mit iOS 16. Regeln, Level, Spielstand und Konto sind dieselben, nur
+das Zeichnen ist sparsamer (`lite` in `src/game.js`): keine Lichtschein-Ebenen, höchstens 1,5-fache Auflösung, weniger
+Funken, nur sichtbare Streckenteile und keine weichen Schatten. In den Einstellungen wechselt man zwischen beiden Versionen.
+
 ## Spielstand und Games-Konto
 
 Level, Rekord, Punkte, Diamanten und Garage liegen zusammen in einem Eintrag im Browser (`rider2.stand`). Mit dem
