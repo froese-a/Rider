@@ -653,6 +653,45 @@
         line([-1.5, -1.1, -0.5, 0.5, 1.1, 1.5].map((u, i) => [x + u * S, y + (2.6 + [0, 0.5, 0.75][Math.min(i, 5 - i)]) * S]).concat([[x - 1.5 * S, y + 2.6 * S]]));
       }
     },
+    dreieck({ body, fill }) { // großes Dreieck unter der Bahn
+      const [a, b, c] = body(0.38);
+      fill([a, c, b]);
+    },
+    raute({ body, fill, line }) { // zwei ineinander gesetzte Dreiecke
+      const [a, b, c] = body(0.5);
+      const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      fill([a, c, b]);
+      line([m(a, c), m(b, c)]);
+    },
+    zacken({ each, fill }) { // Reihe spitzer Dreiecke
+      each(2.6, (at) => fill([at(-1.1, 0.35), at(0, 2.5), at(1.1, 0.35)]));
+    },
+    gitter({ off, each, line }) { // hohes Dreiecksfachwerk
+      off(2.4);
+      each(3, (at) => line([at(-1.5, 0.3), at(0, 2.4), at(1.5, 0.3)]));
+    },
+    kette({ each, line, dot }) { // hängende Ketten mit Kugeln
+      each(3, (at) => {
+        const [x, y] = at(0, 0.35);
+        line([[x, y], [x, y + 1.9 * S]]);
+        dot([x, y + 2.1 * S], 0.28);
+      });
+    },
+    strahlen({ each, line }) { // Stacheln wie ein Stern, abwechselnd lang und kurz
+      let k = 0;
+      each(1.1, (at) => line([at(0, 0.35), at(0, k++ % 2 ? 1.1 : 2.2)]));
+    },
+    turm({ ends, line }) { // Ständer an beiden Enden
+      for (const [x, y] of ends()) {
+        line([[x - 0.9 * S, y + 6 * S], [x, y + 0.2 * S], [x + 0.9 * S, y + 6 * S]]);
+        line([[x - 0.45 * S, y + 3 * S], [x + 0.45 * S, y + 3 * S]]);
+      }
+    },
+    bogen({ body, line }) { // gespannte Sehne mit Dreiecksspitze, wie eine Armbrust
+      const [a, b, c] = body(0.3);
+      line([a, b]);
+      line([[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c]);
+    },
     pfeile({ each, line }) { // Pfeile in Fahrtrichtung
       each(1.8, (at) => line([at(-0.3, 0.45), at(0.3, 0.85), at(-0.3, 1.25)]));
     },
@@ -688,6 +727,25 @@
         e2.globalAlpha = 1;
       },
       mid: () => frame(Math.round(n / 2)),
+      fill(q) {
+        e2.beginPath();
+        q.forEach((z, i) => (i ? e2.lineTo(...z) : e2.moveTo(...z)));
+        e2.globalAlpha = 0.2;
+        e2.fill();
+        e2.globalAlpha = 1;
+        e2.stroke(); // die Seite an der Bahn bleibt offen
+      },
+      // Enden der Bahn und eine Spitze darunter, k = Tiefe im Verhältnis zur Breite
+      body(k) {
+        const a = p[0];
+        const b = p[n];
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const nx = (b.y - a.y) / l;
+        const ny = -(b.x - a.x) / l;
+        const deep = Math.max(...p.map((q) => (q.x - a.x) * nx + (q.y - a.y) * ny)) + k * l;
+        const at = (x, y) => [X(x), Y(y)];
+        return [at(a.x, a.y), at(b.x, b.y), at((a.x + b.x) / 2 + nx * deep, (a.y + b.y) / 2 + ny * deep)];
+      },
       tail: () => frame(n),
       ends: () => [frame(3)(0, 0.3), frame(n - 3)(0, 0.3)],
       dot(q, r) {

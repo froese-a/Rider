@@ -1,98 +1,168 @@
-// Stellt die feste Auswahl der Abschnitte je Level zusammen und schreibt sie in src/levels.js.
-// Aufruf: node test/auswahl.mjs
-// Achtung: Die Balkenwaagen wurden nachträglich je Level gegen einen Abschnitt getauscht.
-// Nur nötig, wenn Abschnitte dazukommen. Danach ändern sich die Level.
+// Stellt alle Abschnitte zusammen: Jeder kommt in genau einem Level vor.
+// Schreibt src/abschnitte.js (erzeugte Abschnitte) und KEYS in src/levels.js.
+// Aufruf: node test/auswahl.mjs          (dauert einige Minuten, danach ändern sich alle Level)
+//         node test/auswahl.mjs pruefe   (nur zählen, ob jeder Abschnitt einmalig ist)
 import { readFileSync, writeFileSync } from 'node:fs';
-import '../src/drehteile.js';
-const OLD = [...'HGZLXEUOQYVKFJNMTCPRAWSDIB12345678'];
-const RIDES = globalThis.RiderRides;
-const ALL = [...OLD, ...RIDES.map((r) => r.key)];
-// Ab welchem Level (von 0 gezählt) ein Abschnitt vorkommt, sonst von Anfang an
-const FROM = { Q: 4, F: 8, N: 12, C: 16, P: 5, S: 6, I: 14, B: 10, 1: 12, 2: 9, 3: 7, Y: 3 };
-RIDES.forEach((r) => {
-  FROM[r.key] = 3 * (r.parts.length - 1) + ({ hoehle: 8, jagd: 4, bruch: 2 }[r.from] || 0);
-});
-// Gemessene Sturzquote in Prozent bei Schwierigkeit 0, 0.4, 0.8 und 1
-// (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
-const RISK = {
-  '亊': [0, 0, 0, 0], '事': [0, 0, 0, 0], '二': [6, 0, 0, 0], '亍': [0, 0, 0, 0], '于': [0, 6, 0, 0], '亏': [0, 0, 6, 0], '亐': [0, 0, 0, 0], '云': [0, 0, 0, 0], '互': [0, 0, 0, 0], '亓': [0, 0, 0, 0], '五': [13, 0, 0, 0], '井': [0, 0, 0, 0],
-  'a': [6, 6, 6, 6], 'e': [6, 6, 6, 6], 'i': [0, 0, 0, 0], 'm': [0, 0, 13, 25], 'q': [0, 6, 6, 6],
-  'u': [0, 6, 6, 6], 'y': [0, 0, 0, 0], 'γ': [0, 6, 6, 25], 'η': [0, 0, 0, 0], 'λ': [0, 0, 6, 13],
-  'ο': [0, 6, 25, 56], 'τ': [0, 0, 0, 6], 'ψ': [0, 0, 0, 0], '临': [0, 0, 0, 0], '丸': [0, 0, 0, 0],
-  '丼': [0, 0, 0, 0], '乀': [0, 0, 0, 0], '乄': [0, 0, 0, 0], '么': [0, 0, 6, 6], '乌': [0, 19, 25, 25],
-  '乐': [0, 0, 6, 6], '乔': [6, 6, 6, 6], '乘': [0, 0, 0, 0], '乜': [6, 6, 6, 6], '习': [0, 0, 0, 0],
-  '乤': [0, 0, 6, 6], '乨': [0, 0, 6, 6], '乬': [0, 0, 0, 0], '买': [0, 0, 0, 0], '乴': [13, 13, 13, 13],
-  '乸': [0, 0, 0, 0], '乼': [0, 0, 0, 0], '亀': [0, 0, 0, 0], '亄': [0, 6, 6, 6], '予': [0, 0, 0, 0],
-  'H': [0, 0, 0, 0], 'U': [0, 0, 25, 25], 'M': [6, 6, 6, 6], 'V': [0, 0, 0, 0], 'C': [0, 0, 6, 6],
-  'W': [0, 0, 0, 0], '1': [0, 0, 0, 0], '5': [0, 0, 0, 0], 'b': [0, 0, 0, 0], 'f': [0, 0, 0, 0],
-  'j': [0, 0, 0, 0], 'n': [6, 6, 6, 6], 'r': [0, 0, 6, 19], 'v': [6, 6, 6, 6], 'z': [0, 0, 0, 0],
-  'δ': [0, 0, 0, 6], 'θ': [0, 0, 6, 6], 'μ': [0, 0, 0, 0], 'π': [0, 0, 0, 0], 'υ': [0, 0, 6, 13],
-  'ω': [0, 0, 13, 31], '丵': [0, 0, 0, 6], '丹': [6, 6, 6, 6], '丽': [6, 13, 13, 13], '乁': [0, 0, 0, 0],
-  '久': [0, 0, 0, 0], '义': [0, 0, 0, 0], '乍': [6, 6, 6, 6], '乑': [0, 0, 6, 6], '乕': [0, 0, 0, 0],
-  '乙': [6, 6, 6, 6], '九': [0, 0, 0, 0], '乡': [0, 0, 6, 13], '乥': [6, 6, 25, 38], '乩': [0, 0, 0, 0],
-  '乭': [0, 0, 0, 0], '乱': [0, 0, 6, 6], '乵': [0, 0, 6, 6], '乹': [6, 6, 6, 6], '乽': [0, 0, 0, 0],
-  '亁': [0, 0, 0, 0], '亅': [0, 0, 0, 0], '争': [0, 13, 13, 25], 'Z': [0, 0, 13, 13], 'E': [0, 0, 6, 31],
-  'F': [0, 0, 0, 0], 'N': [0, 0, 0, 19], 'P': [0, 0, 0, 0], 'S': [0, 0, 6, 6], '2': [0, 0, 0, 0],
-  '6': [0, 0, 0, 0], 'c': [0, 0, 0, 0], 'g': [0, 0, 0, 0], 'k': [0, 0, 19, 19], 'o': [0, 0, 0, 0],
-  's': [0, 0, 0, 0], 'w': [0, 0, 0, 0], 'α': [6, 6, 13, 13], 'ε': [0, 0, 0, 0], 'ι': [0, 0, 0, 31],
-  'ν': [0, 0, 0, 0], 'ρ': [6, 6, 6, 6], 'φ': [0, 0, 13, 13], '串': [0, 0, 0, 0], '丶': [0, 0, 6, 6],
-  '为': [0, 0, 0, 0], '举': [0, 0, 6, 6], '乂': [0, 0, 0, 0], '乆': [0, 0, 0, 0], '乊': [0, 6, 6, 25],
-  '乎': [0, 0, 0, 0], '乒': [0, 0, 0, 0], '乖': [0, 0, 0, 0], '乚': [0, 0, 0, 0], '乞': [0, 0, 0, 0],
-  '乢': [0, 0, 0, 0], '书': [6, 6, 13, 13], '乪': [0, 0, 0, 0], '乮': [0, 0, 0, 0], '乲': [6, 13, 13, 13],
-  '乶': [0, 0, 0, 0], '乺': [6, 6, 6, 6], '乾': [0, 0, 0, 0], '亂': [0, 6, 6, 6], '了': [0, 0, 0, 0],
-  'B': [0, 0, 13, 25], 'L': [0, 0, 0, 0], 'Y': [0, 6, 44, 44], 'X': [0, 0, 0, 0], 'K': [0, 0, 0, 0],
-  'R': [0, 0, 0, 0], 'D': [0, 0, 0, 6], '3': [6, 6, 6, 6], '7': [0, 6, 6, 6], 'd': [0, 0, 0, 6],
-  'h': [0, 0, 0, 0], 'l': [0, 6, 6, 6], 'p': [0, 0, 6, 6], 't': [0, 6, 6, 6], 'x': [0, 0, 0, 0],
-  'β': [0, 0, 0, 0], 'ζ': [13, 13, 13, 13], 'κ': [6, 6, 6, 13], 'ξ': [0, 13, 31, 31], 'σ': [0, 0, 0, 0],
-  'χ': [0, 0, 0, 6], '丳': [0, 0, 6, 6], '丷': [0, 0, 0, 0], '主': [0, 0, 0, 6], '丿': [0, 13, 13, 13],
-  '乃': [0, 0, 6, 6], '乇': [0, 6, 6, 6], '之': [0, 0, 0, 0], '乏': [0, 13, 13, 13], '乓': [0, 0, 0, 0],
-  '乗': [0, 0, 0, 0], '乛': [0, 0, 6, 6], '也': [0, 6, 6, 6], '乣': [6, 6, 6, 6], '乧': [0, 0, 13, 25],
-  '乫': [0, 0, 6, 13], '乯': [0, 0, 0, 0], '乳': [0, 6, 6, 6], '乷': [0, 0, 0, 0], '乻': [0, 0, 0, 0],
-  '乿': [0, 0, 0, 0], '亃': [0, 0, 0, 0], '亇': [0, 0, 0, 0], 'G': [0, 0, 6, 6], 'O': [0, 0, 0, 6],
-  'J': [0, 0, 0, 0], 'Q': [0, 6, 31, 31], 'T': [0, 0, 0, 0], 'A': [0, 0, 0, 0], 'I': [0, 31, 31, 44],
-  '4': [0, 0, 0, 0], '8': [0, 0, 0, 0],
+import { fork } from 'node:child_process';
+import { cpus } from 'node:os';
+
+const COUNT = 100;
+const FIRST = 150; // handgemachte Abschnitte in drehteile.js, danach kommen die erzeugten
+const levelsFile = new URL('../src/levels.js', import.meta.url);
+const dataFile = new URL('../src/abschnitte.js', import.meta.url);
+const sizeOf = (n) => 8 + Math.round((n / (COUNT - 1)) * 7);
+const hard = (n) => {
+  const t = n / (COUNT - 1);
+  return Math.min(1, 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65)); // wie in levels.js
 };
-const AT = [0, 0.4, 0.8, 1];
-function risk(key, d) {
-  const q = RISK[key] || [0, 0, 0, 0];
-  const i = d < 0.4 ? 0 : d < 0.8 ? 1 : 2;
-  const u = Math.min(1, (d - AT[i]) / (AT[i + 1] - AT[i]));
-  return 0.02 + (q[i] + (q[i + 1] - q[i]) * u) / 100;
+
+if (process.argv[2] === 'pruefe') {
+  globalThis.RiderMix = [];
+  await import('../src/abschnitte.js');
+  await import('../src/drehteile.js');
+  await import('../src/levels.js');
+  const seen = {};
+  for (const [i, l] of RiderLevels.entries()) for (const k of l.keys) (seen[k] ??= []).push(i + 1);
+  const twice = Object.entries(seen).filter(([, l]) => l.length > 1);
+  const build = {};
+  for (const r of RiderRides) (build[JSON.stringify([r.from, r.shape, r.parts.map((p) => p.kind)])] ??= []).push(r.key);
+  const same = Object.values(build).filter((l) => l.length > 1);
+  console.log(Object.keys(seen).length, 'Abschnitte in', RiderLevels.length, 'Leveln, mehrfach verwendet:', twice.length, '| gleicher Aufbau:', same.length);
+  process.exit(twice.length ? 1 : 0);
 }
 
-// Hier kommt man mit Dauergas nicht durch
-const STOP = new Set([...'B123I', ...RIDES.filter((r) => ['hoehle', 'waage'].includes(r.from)).map((r) => r.key)]);
-const COUNT = 100;
-const LAST = 9; // so viele Level lang kommt ein Abschnitt nicht wieder
-let a = 20261230;
+// ---- Baukasten ----
+// [Teil, kleinster, größter Ausgang, ab Level, passende Verzierungen]
+const OPEN = ['-', 'leiter', 'perlen', 'doppel', 'dreieck', 'raute', 'zacken', 'gitter', 'kette', 'strahlen', 'turm', 'bogen', 'flossen', 'pfeile'];
+const SPIN = ['zahn', 'speichen', 'kranz', 'gewicht', 'dreieck', 'zacken', 'strahlen', 'flossen', 'perlen', 'raute', 'kette', 'gitter', 'leiter', 'doppel'];
+const ROUND = ['zahn', 'speichen', 'kranz', 'strahlen', 'perlen', 'zacken', 'flossen', 'doppel'];
+const KINDS = [
+  ['bogen', 44, 50, 0, OPEN], ['mulde', 42, 48, 0, OPEN], ['steilbogen', 58, 66, 4, OPEN], ['knick', 42, 46, 2, OPEN],
+  ['schwung', 45, 48, 4, OPEN], ['doppelbogen', 43, 46, 6, OPEN], ['keil', 42, 48, 0, OPEN], ['halbmond', 60, 68, 5, OPEN], ['tal', 40, 46, 0, OPEN],
+  ['schale', 46, 52, 0, SPIN], ['wanne', 44, 48, 0, SPIN], ['wiege', 44, 48, 0, SPIN], ['balken', 28, 34, 0, SPIN],
+  ['haken', 46, 50, 3, SPIN], ['loeffel', 46, 50, 2, SPIN], ['winkel', 44, 46, 2, SPIN], ['welle', 42, 46, 5, SPIN],
+  ['schnecke', 46, 52, 7, SPIN], ['halbrad', 56, 60, 8, SPIN], ['sichel', 56, 62, 9, SPIN], ['senke', 46, 50, 4, SPIN], ['dreieck', 42, 50, 0, SPIN],
+  ['kippbrett', 32, 38, 3, SPIN], ['wippbrett', 30, 38, 1, SPIN],
+  ['rad', 32, 36, 2, ROUND], ['raddrei', 32, 36, 4, ROUND], ['radvier', 32, 36, 3, ROUND], ['radsechs', 32, 36, 2, ROUND],
+  ['tramp', 40, 40, 0, ['-']], ['tramp', 60, 60, 3, ['-']], ['kanone', 34, 42, 1, ['-']], ['drehkanone', 34, 40, 6, ['-']], ['liftkanone', 34, 40, 4, ['-']],
+  ['aufzug', 36, 42, 1, ['leiter', 'pfeile', 'gitter', 'dreieck', 'turm']], ['fallbrett', 42, 46, 2, ['gewicht', 'kette', 'pfeile', 'raute']],
+  ['gleitbrett', 38, 44, 1, ['doppel', 'pfeile', 'kette', 'zacken']], ['schraeglift', 38, 44, 3, ['leiter', 'gitter', 'dreieck', 'flossen']],
+  ['pendel', 42, 46, 2, ['-']], ['armbogen', 42, 46, 4, ['-']], ['bruchbogen', 42, 46, 1, ['-']], ['scherben', 40, 44, 2, ['-']],
+];
+// [Auffahrt, ab Level]
+const WAYS = [
+  ['rampe', 0], ['steil', 0], ['flach', 0], ['kante', 0], ['turbo', 0], ['schanze', 0], ['pyramiden', 0], ['klappen', 0], ['huepfer', 0],
+  ['saeulen', 0], ['wellen', 0], ['bruch', 1], ['kipp:leiter', 2], ['kipp:gitter', 6], ['dreisprung', 1], ['grube', 3], ['saegengasse', 2], ['jagd', 4], ['hoehle', 8],
+  ['looping:oval', 0], ['looping:dreieck', 1], ['looping:tropfen', 2], ['looping:wabe', 3],
+  ...['k', 'm', 'g', 'km', 'mk', 'kg', 'gk', 'mg', 'gm', 'kk', 'mm', 'gg'].map((s, i) => ['waage:' + s, i < 3 ? 0 : 6 + i]),
+];
+const ENDS = ['strasse', 'gipfel', 'fall', 'treppe', 'bruch', 'pyramiden', 'inseln', 'klappen', 'rutsche'];
+const AIR = ['~', '^', '*', '@', '='];
+// Die alten Einzelbauten und ab welchem Level sie passen
+const OLD = { H: 0, G: 0, Z: 1, L: 2, O: 6, K: 0, A: 3, M: 4, E: 5, T: 1, 4: 7, U: 9, 5: 10, W: 11, V: 12, P: 8, 8: 13, J: 14, R: 15, X: 16, 7: 17, 6: 20, D: 22, S: 25, Q: 30, Y: 33, F: 36, C: 40, N: 43, 3: 48, 2: 54, B: 60, 1: 66, I: 75 };
+
+let a = 20261231;
 const rand = () => (a = (a * 48271) % 2147483647) / 2147483647;
-const used = Object.fromEntries(ALL.map((k) => [k, 0]));
-const seen = {};
-const lines = [];
-for (let n = 0; n < COUNT; n++) {
-  const t = n / (COUNT - 1);
-  const d = Math.min(1, 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65)); // steigt früh und wird dann flacher
-  const size = 8 + Math.round(t * 7);
-  const target = 0.2 + 1.1 * t + 1.7 * t ** 2.5; // erwartete Stürze je Fahrt
-  const pool = ALL.filter((k) => (FROM[k] || 0) <= n && !(seen[k] > n - 1 - (n >= 95 ? 3 : STOP.has(k) ? 6 : LAST)));
-  // 400 Vorschläge, der passendste gewinnt. Selten Gezeigtes wird bevorzugt.
-  let best = null;
-  for (let i = 0; i < (n >= 95 ? 6000 : 400); i++) {
-    const keys = pool.map((k) => [rand() ** (n >= 95 ? 1 / (0.05 + risk(k, d)) : (1 + used[k]) ** 2 / (n >= 45 ? 0.2 + 5 * risk(k, d) : 1)), k]).sort((x, y) => y[0] - x[0]).slice(0, size).map((x) => x[1]);
-    const sum = keys.reduce((s, k) => s + risk(k, d), 0);
-    const off = Math.abs(sum - target) / target
-      + (n >= 45 && !keys.some((k) => STOP.has(k)) ? 3 : 0); // Dauergas soll später nie reichen
-    if (!best || off < best.off) best = { off, keys, sum };
+const pick = (l) => l[Math.floor(rand() * l.length)];
+const built = new Set(); // Aufbau aller schon vergebenen Abschnitte
+const chains = {}; // wie oft eine Teilefolge vorkommt
+const sign = (way, kinds) => way + '|' + kinds.join(' ');
+
+// Schlägt einen Abschnitt für Level n vor. near: was das Level und die beiden davor schon zeigen.
+function propose(n, near, ways) {
+  for (let turn = 0; turn < 12000; turn++) {
+    const loose = turn / 4000; // findet sich nichts, wird die Auswahl nach und nach weiter
+    const way = pick(WAYS.filter((w) => w[1] <= n))[0];
+    if ((ways[way.split(':')[0]] || 0) > (turn < 8000 ? 0 : 1)) continue;
+    const count = way.startsWith('waage:') && way.length > 7 ? (rand() < 0.5 ? 0 : 1) : 1 + Math.floor(rand() * (n < 4 ? 1.7 : n < 25 ? 2.4 : 3.2));
+    const parts = Array.from({ length: count }, () => pick(KINDS.filter((k) => k[3] <= n)));
+    const kinds = parts.map((k) => k[0]);
+    if (new Set(kinds).size < kinds.length && rand() < 0.8) continue;
+    if (kinds.filter((k) => k.includes('kanone') || k === 'tramp').length > 1) continue;
+    if (built.has(sign(way, kinds)) || (count > 1 && (chains[kinds.join(' ')] || 0) > loose - 1)) continue;
+    if (kinds.some((k) => (near[k] || 0) > 1 + loose)) continue;
+    const text = parts.map(([kind, lo, hi, , looks], i) => {
+      const air = n > 2 && rand() < 0.16 + n / 400 ? pick(AIR) : '';
+      const out = Math.round(lo + rand() * (hi - lo));
+      return `${air}${kind} ${out} ${pick(looks)}` + (i === 0 && way === 'kante' ? ' 0 50' : '');
+    });
+    return { way, kinds, line: [`${way} ${way.startsWith('waage') ? 17 : 16.5} ${pick(ENDS)}`, ...text].join(' | ') };
   }
-  if (n % 10 === 9) console.log(n + 1, best.sum.toFixed(2) + ' von ' + target.toFixed(2));
-  for (const k of best.keys) {
-    used[k]++;
-    seen[k] = n;
-  }
-  lines.push(best.keys.join(''));
+  throw new Error('kein neuer Abschnitt für Level ' + (n + 1));
 }
-const file = new URL('../src/levels.js', import.meta.url);
-const text = readFileSync(file, 'utf8');
+const take = (q) => {
+  built.add(sign(q.way, q.kinds));
+  chains[q.kinds.join(' ')] = (chains[q.kinds.join(' ')] || 0) + 1;
+};
+
+// ---- Verteilen ----
+globalThis.RiderMix = [];
+await import('../src/drehteile.js');
+const hand = RiderRides.map((r) => ({ key: r.key, way: r.from + (r.shape ? ':' + r.shape : ''), kinds: r.parts.map((p) => p.kind) }));
+hand.forEach(take);
+const levels = Array.from({ length: COUNT }, (_, n) => ({ n, keys: [], items: [] }));
+const room = (l) => sizeOf(l.n) - l.keys.length;
+for (const [key, n] of Object.entries(OLD)) levels[n].keys.push(key);
+// Handgemachte über alle Level streuen: wenige Teile früh, lange Ketten spät
+hand.map((q, i) => [q.kinds.length * 22 + ({ hoehle: 8, jagd: 4 }[q.way] || 0) + ((i * 37) % 60) - 24, q]).sort((x, y) => x[0] - y[0]).forEach(([, q], i) => {
+  let n = Math.floor((i / hand.length) * COUNT);
+  while (levels[n].items.some((o) => o.way.split(':')[0] === q.way.split(':')[0]) || room(levels[n]) < 5) n = (n + 1) % COUNT;
+  levels[n].keys.push(q.key);
+  levels[n].items.push(q);
+});
+const slots = []; // [Level, Zeichen, Vorschläge]
+for (const l of levels) {
+  const near = {};
+  for (const o of levels.slice(Math.max(0, l.n - 1), l.n + 1)) for (const q of o.items) for (const k of q.kinds) near[k] = (near[k] || 0) + 1;
+  const ways = {};
+  for (const q of l.items) ways[q.way.split(':')[0]] = (ways[q.way.split(':')[0]] || 0) + 1;
+  while (room(l) > 0) {
+    const key = String.fromCodePoint(0x4e00 + FIRST + slots.length);
+    const list = [];
+    for (let i = 0; i < 7; i++) {
+      // Vollgas soll später nie reichen: Jedes Level hat eine Waage.
+      let q = propose(l.n, near, ways);
+      if (!ways.waage) for (let j = 0; j < 400 && !q.way.startsWith('waage'); j++) q = propose(l.n, near, ways);
+      take(q);
+      list.push(q);
+    }
+    const way = list[0].way.split(':')[0];
+    ways[way] = (ways[way] || 0) + 1;
+    for (const k of list[0].kinds) near[k] = (near[k] || 0) + 1;
+    l.keys.push(key);
+    l.items.push(list[0]);
+    slots.push({ n: l.n, key, d: hard(l.n), seed: 1000 + l.n, lines: list.map((q) => q.line) });
+  }
+}
+console.log(slots.length, 'neue Abschnitte zu prüfen');
+
+// ---- Prüfen: Der Testfahrer nimmt je Platz den ersten Vorschlag, der gut fahrbar ist ----
+const done = new Array(slots.length);
+let next = 0;
+let ready = 0;
+await Promise.all(Array.from({ length: cpus().length }, () => new Promise((ok) => {
+  const w = fork(new URL('./bot.mjs', import.meta.url).pathname, ['pruefer']);
+  const send = () => {
+    if (next < slots.length) w.send({ i: next, ...slots[next++] });
+    else {
+      w.kill();
+      ok();
+    }
+  };
+  w.on('message', (m) => {
+    if (m.i !== undefined) {
+      done[m.i] = m;
+      if (++ready % 100 === 0) console.log(ready, 'geprüft');
+    }
+    send();
+  });
+})));
+const late = done.filter((m) => m.pick > 0).length;
+const bad = done.flatMap((m, i) => (m.good ? [] : [`${slots[i].n + 1}: ${slots[i].lines[m.pick]}`]));
+console.log('Ersatz genommen:', late, '| nicht gut genug:', bad.length, bad);
+writeFileSync(dataFile, `// ${slots.length} erzeugte Abschnitte, geschrieben von test/auswahl.mjs. Schreibweise siehe drehteile.js.\nglobalThis.RiderMix = \`\n${slots.map((s, i) => s.lines[done[i].pick]).join('\n')}\`.trim().split('\\n');\n`);
+const text = readFileSync(levelsFile, 'utf8');
 const at = text.indexOf('const KEYS = [') + 'const KEYS = ['.length;
-writeFileSync(file, text.slice(0, at) + '\n' + lines.map((l) => `    '${l}',`).join('\n') + '\n  ' + text.slice(text.indexOf('];', at)));
+writeFileSync(levelsFile, text.slice(0, at) + '\n' + levels.map((l) => `    '${l.keys.join('')}',`).join('\n') + '\n  ' + text.slice(text.indexOf('];', at)));
 console.log('100 Level geschrieben');
+process.exit(bad.length ? 1 : 0);

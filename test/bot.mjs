@@ -5,6 +5,7 @@
 //         node test/bot.mjs endlos [Fahrweise] [Runden] [Sekunden]
 // Es gibt keine Kontrollpunkte. Schaffbar heißt deshalb: Jeder Abschnitt ist für sich schaffbar,
 // auch wenn man langsam oder mit Höchsttempo ankommt.
+import '../src/abschnitte.js';
 import '../src/drehteile.js';
 import '../src/sim.js';
 import '../src/levels.js';
@@ -154,6 +155,34 @@ if (what === 'level') {
     if (bad.length || (i >= 45 && full.won)) process.exitCode = 1;
     console.log(bad.length || (i >= 45 && full.won) ? 'FEHLER' : 'ok    ', String(i).padStart(3), L.keys, bad.length ? 'unschaffbar: ' + bad.join(' ') : 'höchstens ' + most + ' Versuche', '| Vollgas:', full.won ? 'Ziel' : Math.round((100 * full.b.x) / full.goal) + ' %');
   }
+} else if (what === 'pruefer') {
+  // Arbeitet für auswahl.mjs: sucht unter den Vorschlägen den ersten gut fahrbaren.
+  // Fehler je Vorschlag: genaue Fahrten müssen gelingen, ungenaue meistens.
+  process.on('message', ({ i, key, d, seed, lines }) => {
+    const allow = 1 + Math.round(d * 2.4); // erlaubte Stürze bei 10 ungenauen Fahrten
+    let best = null;
+    for (let pick = 0; pick < lines.length; pick++) {
+      RiderSim.setRide(key, RiderRides.read(lines[pick]));
+      let bad = 0;
+      for (const v of [8, 15, 22]) {
+        const sim = new Sim(1, { level: { track: key, d, seed } });
+        sim.b.v = v;
+        if (!ride(sim, 'perfekt', 60, false).sim.won) bad += 100;
+      }
+      for (let k = 0; k < 10 && bad <= allow; k++) {
+        const sim = new Sim(1, { level: { track: key, d, seed } });
+        sim.b.v = 8 + (k % 3) * 7;
+        if (!ride(sim, 'perfekt', 60, true).sim.won) bad++;
+      }
+      if (!best || bad < best.bad) best = { i, pick, bad };
+      if (bad <= allow) {
+        best = { i, pick, bad, good: true };
+        break;
+      }
+    }
+    process.send(best);
+  });
+  process.send({});
 } else if (what === 'risiko') {
   const exact = b === 'genau';
   const N = +(c || 16);

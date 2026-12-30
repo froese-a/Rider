@@ -69,7 +69,7 @@
   };
   // Die 50 Abschnitte mit Drehteilen aus drehteile.js
   const RIDES = globalThis.RiderRides;
-  RIDES.forEach((q, i) => { TYPES['dreh' + (i + 1)] = { key: q.key, at: 160 + i * 8, hard: true }; });
+  RIDES.forEach((q, i) => { TYPES['dreh' + (i + 1)] = { key: q.key, at: 160 + i * 2, hard: true }; });
   const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
   const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -350,6 +350,35 @@
     );
     return h;
   }
+  // Eckige Räder: n Ecken mit geraden Seiten, innen befahren
+  const wheel = (T, n, side) => {
+    const B = T + TAU - 2.3;
+    const segs = [[2.5, 0]];
+    for (let i = 0; i < n; i++) segs.push([(n > 4 ? 4.4 : 4) * (B / n), B / n], ...(i < n - 1 ? [[side, 0]] : []));
+    return { turn: 2.3, hub: 'mitte', loop: true, segs };
+  };
+  Object.assign(SHAPES, {
+    // Dreiecke und andere Ecken
+    keil: (T) => ({ segs: [[8, 0], [3.6 * T, T], [6.5, 0]] }),
+    dreieck: (T) => ({ turn: 0.85, hub: 'ecken', segs: [[8.5, 0], [3.2 * (T - 0.85), T - 0.85], [8.5, 0]] }),
+    raddrei: (T) => wheel(T, 3, 8.5),
+    radvier: (T) => wheel(T, 4, 6),
+    radsechs: (T) => wheel(T, 6, 3.6),
+    scherben: (T) => ({ plates: true, segs: [[9, 0], [5 * T, T], [8, 0]] }),
+    // Bretter, die an einem Ende hängen oder fahren
+    kippbrett: (T) => ({ turn: T, hub: 0.04, segs: [[18, 0]] }),
+    wippbrett: (T) => ({ turn: T, hub: 0.9, segs: [[20, 0]] }),
+    gleitbrett: (T, R) => ({ turn: 0, hub: 0.5, tx: R || 12, ty: 0.01, segs: [[12, -0.0001], [8 * T, T]] }),
+    schraeglift: (T, R) => ({ turn: 0, hub: 0.5, tx: R || 9, ty: 7, segs: [[12, -0.0001], [8 * T, T]] }),
+    armbogen: (T, R) => ({ turn: T * 0.55, hub: 0.5, arm: R || 9, segs: [[6, 0], [11 * T * 0.45, T * 0.45], [6, 0]] }),
+    // Kanonen auf Drehteil und Aufzug
+    drehkanone: (T) => ({ turn: 0.5, hub: 'c1', shot: 25, segs: [[4, 0], [9 * (T - 0.5), T - 0.5], [5, 0]] }),
+    liftkanone: (T) => ({ turn: 0, hub: 0.5, tx: 2, ty: 7, shot: 25, segs: [[9, -0.0001], [8 * T, T], [5, 0]] }),
+    // Sehr enger und sehr weiter Bogen
+    halbmond: (T, R) => ({ segs: [[3, 0], [(R || 5.4) * T, T]] }),
+    tal: (T, R) => ({ segs: [[3, 0], [(R || 21) * T, T]] }),
+  });
+
   // Landung 5.5 tiefer nach einem Absprung mit Richtung a
   function landing(p, a, v, g) {
     const vy = v * Math.sin(a);
@@ -449,6 +478,10 @@
     return p.to(cx + L * Math.cos(out), cy + L * Math.sin(out)) && out;
   }
 
+  // Dreieckige Hügel: gerade hinauf, scharfe Spitze, gerade hinunter
+  function peaks(p, n, h, w) {
+    for (let i = 0; i < n; i++) p.curve(w, (t) => [w * t, h * t]).curve(w, (t) => [w * t, -h * t]).flat(2.5);
+  }
   // Auffahrten. Jede endet an einer Kante und liefert [Richtung, Tempo].
   const ways = {
     rampe: (p, o) => (p.flat(10).cut().set(o).flat(10).bend(9, 0, 0.85).cut(), [0.85]),
@@ -502,6 +535,71 @@
       p.cut();
       return ways.rampe(p, o);
     },
+    pyramiden(p, o, d, r) {
+      // Dreieckige Hügel mit scharfer Spitze
+      p.flat(12).cut().set({ cap: 16.5, min: 14 });
+      peaks(p, 3 + Math.round(d), 1.7 + r() * 0.5, 6 + r());
+      p.flat(5).cut();
+      return ways.rampe(p, o);
+    },
+    schanze(p, o, d, r) {
+      // Erst tief hinunter, dann über eine Schanze hinaus
+      const h = 5 + r() * 3;
+      p.flat(10).cut().set({ cap: 17 }).curve(h * 3.4, (t) => [h * 3.4 * t, (-h * (1 - Math.cos(Math.PI * t))) / 2]).cut();
+      p.set(o).flat(5).bend(11, 0, 0.92).cut();
+      return [0.92];
+    },
+    klappen(p, o, d, r) {
+      p.flat(12).cut();
+      for (let i = 0; i < 3 + Math.round(d); i++) p.set({ slab: true, mv: { type: 'flap', from: i % 2 ? 1.5 : -1.5, pivot: 0, dur: 0.9 } }).flat(7 + r() * 2).cut();
+      return ways.rampe(p, o);
+    },
+    kipp(p, o, d, r, spec) {
+      // Lange grüne Bahn, die mit dem Motorrad zur Rampe kippt
+      const end = 0.62;
+      const len = 19 + r() * 3;
+      p.flat(16).cut();
+      const { x, y } = p;
+      p.set({ slab: true, arc: true, open: true, look: spec.look, ...o, mv: { type: 'turn', turn: end, cx: x, cy: y } }).flat(len).cut();
+      p.to(x + len * Math.cos(end), y + len * Math.sin(end));
+      return [end];
+    },
+    huepfer(p, o, d, r) {
+      // Zwei kleine Sprünge zum Anlauf
+      p.flat(10).cut();
+      for (let i = 0; i < 2; i++) p.set(o).flat(4).ramp(6, 1.6).cut().move(8 + r() * 2, -2.2).set(o).flat(12).cut();
+      return ways.flach(p, o);
+    },
+    grube(p, o, d, r) {
+      // Kurze Säulen über einer Grube voller Stacheln
+      p.flat(16).cut();
+      const y = p.y - 6.5;
+      const x = p.x;
+      const n = 4 + Math.round(d * 2);
+      for (let i = 0; i < n; i++) p.move(3.4 + d * 0.6, -0.7).set({ slab: true }).flat(5.2 - d * 0.6).cut();
+      const to = p.x;
+      p.move(3.2, -0.9);
+      p.wall(x + 1 - p.x, y - p.y, to - x, 0, 0, 1);
+      p.flat(6).cut();
+      return ways.rampe(p, o);
+    },
+    dreisprung(p, o, d, r) {
+      // Schwebende Keile, von einem zum nächsten
+      p.flat(10).cut().set(o).flat(10).ramp(4.5, 1.125).cut();
+      for (let i = 0; i < 2 + Math.round(r() * 0.6 + d * 0.6); i++) {
+        p.arc(0.5, 16.3, 15, 2).move(12.6, -1.5).set({ slab: true, arc: true, look: 'dreieck', ...o }).flat(5).ramp(4.5, 1.125).cut();
+      }
+      p.arc(0.5, 16.3, 15, 2).move(12, -2.4).set(o).flat(14).cut();
+      return ways.steil(p, o);
+    },
+    saegengasse(p, o, d, r) {
+      // Unter einer Reihe von Sägen hindurch: am Boden bleiben
+      p.flat(16).cut().set({ cap: 18 });
+      const n = 4 + Math.round(d * 2);
+      for (let i = 0; i < n; i++) p.saws.push({ x: p.x + 5 + i * 6.5, y: p.y + 4.6, r: 1.5, amp: i % 2 ? 0.5 : -0.5, w: 2.2, ph: 0 });
+      p.flat(n * 6.5 + 6).cut();
+      return ways.rampe(p, o);
+    },
     wellen(p, o, d, r) {
       p.flat(8);
       for (let i = 0; i < 4; i++) p.hill(13 + r() * 4, 1.6 + r() * 0.8);
@@ -525,6 +623,34 @@
       return ways.rampe(p, o);
     },
   };
+
+  // Hindernisse an der Flugbahn at(0..1): ^ Stacheltor, * Säge oben und unten,
+  // @ zwei kreisende Sägen, = Stachelwände, die sich hinter einem schließen
+  function hazard(p, kind, at, d) {
+    const m = at(0.5);
+    if (kind === '^') {
+      const half = 3.6 - d * 0.7;
+      p.wall(m.x - p.x, m.y + half - p.y, 0, 6, -1, 0).wall(m.x - p.x, m.y - half - p.y, 0, -6, -1, 0);
+    } else if (kind === '*') {
+      const rad = 1.3 + d * 0.3;
+      for (const e of [-1, 1]) p.saws.push({ x: m.x, y: m.y + e * (rad + 3 - d * 0.5), r: rad, amp: 0, w: 0, ph: 0 });
+    } else if (kind === '@') {
+      for (const k of [0, Math.PI]) p.saws.push({ x: m.x, y: m.y, r: 1.1 + d * 0.2, amp: 0, orb: 4.8, w: 1.6, ph: Math.PI / 2 + k });
+    } else {
+      const half = 3.5 - d * 0.4;
+      for (let u = 0.32; u < 0.74; u += 0.07) {
+        for (const e of [-1, 1]) {
+          const a = at(u);
+          const b = at(u + 0.06);
+          const l = Math.hypot(b.x - a.x, b.y - a.y);
+          const nx = (e * (b.y - a.y)) / l;
+          const ny = (-e * (b.x - a.x)) / l;
+          const off = (q) => ({ x: q.x - nx * half, y: q.y - ny * half });
+          p.spikes.push({ a: off(a), b: off(b), nx, ny, jaw: { x0: b.x + 2, x1: b.x + 6.5, ox: 0, oy: 0, tx: nx * (half - 0.7), ty: ny * (half - 0.7), meet: null } });
+        }
+      }
+    }
+  }
 
   // Baut eine Kette aus Teilen. Jedes liegt genau dort, wo das Motorrad nach dem
   // vorigen ankommt.
@@ -553,7 +679,8 @@
       const c = fly(t);
       if (part.float) p.zones.push({ x0: fly(0).x + 0.6, x1: c.x - 0.5, y: fly(t / 2).y, g: 0.42 });
       for (let i = 1; i <= 3; i++) p.gems.push(fly((t * i) / 4));
-      if (d > 0.35 && r() < 0.1 + d * 0.65) {
+      if (part.air) hazard(p, part.air, (u) => fly(t * u), d);
+      else if (d > 0.35 && r() < 0.1 + d * 0.65) {
         // Säge neben der Flugbahn, feststehend
         const m = fly(t * 0.5);
         const rad = 1 + d * 0.4;
@@ -580,6 +707,12 @@
         h += turn;
       });
       const N = pts.length - 1;
+      if (s.hub === 'mitte') hub = { x: pts.reduce((z, e) => z + e.x, 0) / (N + 1), y: pts.reduce((z, e) => z + e.y, 0) / (N + 1) };
+      if (s.hub === 'ecken') {
+        // Schwerpunkt des Dreiecks, dessen zwei Seiten die Bahn sind
+        const e = pts[joints[1]];
+        hub = { x: (e.x + pts[N].x) / 3, y: (e.y + pts[N].y) / 3 };
+      }
       if (typeof s.hub === 'number') hub = { ...pts[Math.round(N * s.hub)] };
       if (s.arm) {
         hub.x -= Math.sin(h0) * s.arm;
@@ -645,7 +778,24 @@
         p.to(c.x - 7, y);
         for (let i = 0; i < 4; i++) p.flat(i ? 8 : 15).cut().move(2.4, -1.8);
         p.runout(8, 1).flat(20).cut();
-      } else p.to(Math.max(p.x + 3, c.x - 7.5), y + 2.5).runout(12, 3).flat(22).cut();
+      } else {
+        p.to(Math.max(p.x + 3, c.x - 7.5), y + 2.5).runout(12, 3);
+        if (spec.end === 'pyramiden') {
+          p.flat(14).cut().set({ cap: 16.5 });
+          peaks(p, 2 + Math.round(d), 1.8, 6.5);
+          p.flat(16).cut();
+        } else if (spec.end === 'inseln') {
+          p.flat(16).cut();
+          for (let i = 0; i < 4; i++) p.move(3.2 + d * 0.6, -0.8).set({ slab: true }).flat(5.6 - d * 0.6).cut();
+          p.move(3.2, -0.9).flat(18).cut();
+        } else if (spec.end === 'klappen') {
+          p.flat(14).cut();
+          for (let i = 0; i < 3; i++) p.set({ slab: true, mv: { type: 'flap', from: i % 2 ? 1.5 : -1.5, pivot: 0, dur: 0.9 } }).flat(8).cut();
+          p.flat(14).cut();
+        } else if (spec.end === 'rutsche') {
+          p.flat(8).curve(26, (t) => [26 * t, -4.5 * (1 - Math.cos(Math.PI * t))]).flat(16).cut();
+        } else p.flat(22).cut();
+      }
     }
   }
 
@@ -1840,7 +1990,7 @@
       // auf dem Dach (siehe stepAir) oder fast senkrecht auf einem Rad.
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
-      const perfect = counts && Math.abs(diff) <= PERFECT;
+      const perfect = flips > 0 && Math.abs(diff) <= PERFECT; // ohne Salto legt sich das Motorrad von selbst an
       const impact = Math.abs(-vx * Math.sin(q.h) + vy * Math.cos(q.h));
       const along = vx * Math.cos(q.h) + vy * Math.sin(q.h);
       b.ground = true;
@@ -1876,5 +2026,12 @@
     }
   }
 
-  globalThis.RiderSim = { Sim, DEFAULTS, TYPES, DT, WB, CG, HEAD, TAU, wrap, clamp };
+  // Für test/auswahl.mjs: einen Abschnitt unter einem Zeichen ausprobieren
+  const setRide = (key, spec) => {
+    const type = BY_KEY[key] || 'probe' + key;
+    BY_KEY[key] = type;
+    PIECES[type] = (p, r, d, q) => buildRide(p, r, d, q, spec);
+  };
+
+  globalThis.RiderSim = { setRide, Sim, DEFAULTS, TYPES, DT, WB, CG, HEAD, TAU, wrap, clamp };
 }

@@ -1,4 +1,5 @@
 // 150 Abschnitte aus Drehteilen, Bögen und mehr. Reine Daten, gebaut in sim.js (buildRide).
+// Die übrigen 966 stehen in abschnitte.js in der Schreibweise von MIX (siehe unten).
 //
 // Eintrag: [Auffahrt, Tempo, 'Teil Ausgang Aussehen Radius Sturz', ...]
 //   Auffahrt: rampe, steil, flach, kante (ohne Rampe hinunter)
@@ -69,8 +70,9 @@
   // Auffahrten: auch turbo, jagd (Säge im Nacken), hoehle (Stacheldecke), wellen,
   //   bruch, saeulen, looping:oval, :dreieck, :tropfen, :wabe,
   //   waage:... (Balkenwaagen hintereinander, k = klein, m = mittel, g = groß)
-  // Teile: auch tramp, kanone, aufzug, fallbrett, pendel, bruchbogen. ~ = im Schwebefeld
-  // Ende: strasse, gipfel, fall, treppe, bruch
+  //   schanze, pyramiden, klappen, huepfer, grube, dreisprung, saegengasse, kipp:Aussehen
+  // Teile: auch keil, dreieck, raddrei, radvier, radsechs und mehr (SHAPES in sim.js), tramp, kanone, aufzug, fallbrett, pendel, bruchbogen. ~ = im Schwebefeld
+  // Ende: strasse, gipfel, fall, treppe, bruch, pyramiden, inseln, klappen, rutsche
   const MIX = `
 rampe 16.5 strasse | tramp 40 -
 rampe 16.5 strasse | tramp 40 - | tramp 40 -
@@ -78,7 +80,7 @@ flach 16.5 gipfel | tramp 60 -
 rampe 16.5 strasse | bogen 48 leiter | tramp 40 - | mulde 44 -
 kante 16 strasse | tramp 60 - 12 50 | schale 48 zahn
 turbo 16.5 strasse | tramp 40 - | bogen 44 doppel
-rampe 16.5 treppe | tramp 60 - | tramp 60 -
+schanze 16.5 treppe | tramp 60 - | tramp 60 -
 rampe 16.5 fall | tramp 40 - | kanone 38 -
 rampe 16.5 strasse | kanone 40 -
 flach 16.5 gipfel | kanone 45 -
@@ -88,12 +90,12 @@ kante 16.5 strasse | kanone 36 - 0 55 | bogen 48 perlen
 rampe 16.5 fall | mulde 44 - | kanone 42 -
 rampe 16.5 strasse | ~bogen 46 perlen
 flach 16.5 strasse | ~schale 48 kranz
-rampe 16.5 gipfel | ~tramp 40 -
+pyramiden 16.5 gipfel | ~tramp 40 -
 steil 16.5 strasse | ~mulde 46 doppel | wiege 46 perlen
 rampe 16.5 strasse | bogen 44 - | ~bogen 44 leiter
 kante 16 strasse | mulde 48 - 0 52 | ~rad 32 perlen
 rampe 16.5 treppe | ~balken 32 pfeile
-rampe 16.5 strasse | ~kanone 34 -
+klappen 16.5 strasse | ~kanone 34 -
 rampe 16.5 strasse | pendel 42 -
 flach 16.5 strasse | pendel 44 - 13
 rampe 16.5 gipfel | pendel 46 - | mulde 42 leiter
@@ -154,7 +156,7 @@ looping:tropfen 16.5 bruch | aufzug 38 leiter
 looping:wabe 16.5 strasse | mulde 44 leiter
 looping:wabe 16.5 gipfel | balken 32 doppel
 looping:wabe 16.5 strasse | ~bogen 44 -
-rampe 16.5 fall | bogen 48 -
+huepfer 16.5 fall | bogen 48 -
 steil 16.5 fall | rad 34 kranz
 rampe 16.5 gipfel | doppelbogen 44 leiter
 flach 16.5 treppe | steilbogen 58 perlen
@@ -175,17 +177,21 @@ waage:kmg 17 treppe`;
   // Ein Zeichen je Abschnitt: a-z, griechisch, dann fortlaufend ab U+4E00
   const KEYS = [...'abcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'];
   const deg = Math.PI / 180;
+  // Vor dem Teil steht, was auf dem Flug dorthin wartet: ~ Schwebefeld, ^ Stacheltor,
+  // * Sägen oben und unten, @ kreisende Sägen, = Stachelwände, die sich schließen
   const read = (s) => {
     const [kind, out, look, rad, dive] = s.trim().split(' ');
-    const float = kind[0] === '~';
-    return { kind: float ? kind.slice(1) : kind, float, out: +out * deg, look: look === '-' ? '' : look, rad: +rad || 0, dive: (+dive || 45) * deg };
+    const air = '~^*@='.includes(kind[0]) ? kind[0] : '';
+    return { kind: air ? kind.slice(1) : kind, float: air === '~', air: air === '~' ? '' : air, out: +out * deg, look: look === '-' ? '' : look, rad: +rad || 0, dive: (+dive || 45) * deg };
   };
-  const mixed = MIX.trim().split('\n').map((l) => {
+  const line = (l) => {
     const [head, ...parts] = l.split('|');
     const [way, v, end] = head.trim().split(' ');
     const [from, shape] = way.split(':');
-    return { from, shape, look: 'leiter', v: +v, end, parts: parts.map(read) };
-  });
+    return { from, shape, look: from === 'kipp' ? shape || 'leiter' : 'leiter', v: +v, end, parts: parts.map(read) };
+  };
+  const mixed = [...MIX.trim().split('\n'), ...(globalThis.RiderMix || [])].map(line); // RiderMix: abschnitte.js
   const first = RIDES.map((r) => ({ from: r[0], v: r[1], parts: r.slice(2).map(read) }));
   globalThis.RiderRides = [...first, ...mixed].map((r, i) => ({ ...r, key: KEYS[i] || String.fromCodePoint(0x4e00 + i) }));
+  globalThis.RiderRides.read = line;
 }
