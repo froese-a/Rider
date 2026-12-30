@@ -1,5 +1,5 @@
 // Darstellung, Eingabe, Menüs. Die Regeln stehen in sim.js, die Welten in art.js.
-{
+(() => {
   const { Sim, DT, WB, CG, TAU, clamp } = globalThis.RiderSim;
   const { WORLDS, backdrop, scenery, alpha, canvas: makeCanvas } = globalThis.RiderArt;
   const { BIKES, TRAILS, paint, trail: paintTrail } = globalThis.RiderBikes;
@@ -1599,4 +1599,4 @@
   }
   // Zugriff für den Browser-Test
   globalThis.__rider = { get sim() { return sim; }, get mode() { return mode; }, get quality() { return quality; }, get garage() { return garage; }, choose, start, showGems };
-}
+})();

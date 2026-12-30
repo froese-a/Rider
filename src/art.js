@@ -1,5 +1,5 @@
 // Vier Welten: Farben, Himmel und Kulissen. Alles wird gezeichnet, nichts geladen.
-{
+(() => {
   const TAU = Math.PI * 2;
   const WORLDS = [
     { name: 'Neonstadt', a: '#1fe5ff', b: '#ff2f92', top: '#04040f', low: '#22104e', far: '#120b30', near: '#0a0720', block: '#07061a' },
@@ -316,4 +316,4 @@
   }
 
   globalThis.RiderArt = { WORLDS, backdrop, scenery, alpha, canvas };
-}
+})();

@@ -27,6 +27,9 @@ Abhängigkeiten: `index.html` öffnen.
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
 | `test/auswahl.mjs` | Erzeugt die Abschnitte, verteilt sie einmalig auf die Level und prüft sie (`pruefe` zählt nur nach) |
 
+Jede Datei in `src/` steckt in einer Funktion `(() => { … })();`. Ein bloßer Block `{ … }` reicht nicht: Safari 16 findet
+darin manche Variablen nicht (`Can't find variable`), und das Spiel startet dann nicht.
+
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
 `src/drehteile.js`. Jeder Abschnitt passt hinter jeden.
 Jedes Level hat seine festen Abschnitte (`KEYS` in `src/levels.js`), jeder Abschnitt kommt in genau einem Level vor, und jeder davon sieht dort immer gleich aus.

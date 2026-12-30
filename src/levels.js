@@ -12,7 +12,7 @@
 // Die Auswahl stellt test/auswahl.mjs zusammen: Jeder Abschnitt kommt in genau einem Level vor.
 //
 // Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder hinter jeden.
-{
+(() => {
   const KEYS = [
     'HGK互亖亗亘亙',
     'ZT亊丼亚些亜亝',
@@ -139,4 +139,4 @@
     return { ...LEVELS[i], track: keys.join('') };
   };
   globalThis.RiderLevels = LEVELS;
-}
+})();
