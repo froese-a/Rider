@@ -19,6 +19,8 @@
     delay: 0.2, // Sekunden nach dem Absprung, bevor die Drehung beginnt
   };
   const PERFECT = 11 * DEG;
+  const STEEP = 70 * DEG; // steiler darf man nicht aufkommen
+  const UNDER = 0.35; // so weit unter der Fahrlinie ist eine Plattform fest
   const LAND_BOOST = 3;
   const TURBO = 29;
   const CHASE = 0.97; // Bruchwelle auf den Platten, als Anteil am Höchsttempo
@@ -310,7 +312,7 @@
     fallbrett: (T, R) => ({ turn: 0, hub: 0.5, tx: 2, ty: -(R || 8), segs: [[13, -0.0001], [8 * T, T]] }),
     pendel: (T, R) => ({ turn: T, hub: 0.5, arm: R || 11, segs: [[21, 0]] }),
     bruchbogen: (T, R) => ({ plates: true, segs: [[3.5, 0], [(R || 17) * T, T]] }),
-    abhang: (T, R) => ({ block: true, segs: [[4, 0], [(R || 15) * T, T], [20, 0]] }),
+    abhang: (T, R) => ({ block: true, segs: [[8, 0], [(R || 15) * T, T], [20, 0]] }),
     // feste Bögen
     bogen: (T, R) => ({ segs: [[3.5, 0], [(R || 9) * T, T]] }),
     mulde: (T, R) => ({ segs: [[3, 0], [(R || 14) * T, T]] }),
@@ -529,7 +531,7 @@
   function buildRide(p, r, d, q, spec) {
     const { v } = spec;
     // Später ist etwas mehr Tempo möglich, als gut ist.
-    const o = { cap: v + 0.3 + Math.max(0, d - 0.25) * (0.2 + r() * 0.9), min: v - 0.5 };
+    const o = { cap: v + 0.3 + Math.max(0, d - 0.25) * (0.1 + r() * 0.5), min: v - 0.5 };
     const [a0, v0 = v - 0.25] = ways[spec.from](p, o, d, r, spec);
     let a = a0;
     let vx = v0 * Math.cos(a);
@@ -557,7 +559,7 @@
         const rad = 1 + d * 0.4;
         p.saws.push({ x: m.x, y: m.y + (r() < 0.6 ? 1 : -1) * (rad + 2.7 - d * 0.5), r: rad, amp: 0, w: 0, ph: 0 });
       }
-      const lead = s.bounce ? 4.5 : 2.6;
+      const lead = s.bounce ? 4.5 : s.block ? 6.4 : 2.6;
       const start = { x: c.x + Math.sin(h0) * CG - Math.cos(h0) * lead, y: c.y - Math.cos(h0) * CG - Math.sin(h0) * lead };
       // Umriss aus Geraden und Kreisbögen
       const pts = [{ x: 0, y: 0 }];
@@ -741,7 +743,7 @@
       const land = reach(q, 0.55, 6.5, q.vmax - 0.5) + 6.5;
       p.view = 34;
       p.flat(24).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.74, q.gravity, 3).cut();
-      const len = near * (0.56 - d * 0.14);
+      const len = near * (0.6 - d * 0.1);
       p.move(near * 0.42, -2.5).flat(len - 6).ramp(6, 1.8).cut();
       p.move(land - near * 0.42 - len, -5.8).runout(10, 2).flat(18).cut();
     },
@@ -984,7 +986,7 @@
       p.flat(6).cut().set({ tempo, cap: 20.5 }).flat(38).ramp(4.5, 1.125).cut();
       for (let i = 0; i <= n; i++) {
         p.arc(0.5, v, q.gravity, 2);
-        if (i < n) p.move(13, -1.6).set({ slab: true, tempo }).flat(3.6 - d).ramp(4.5, 1.125).cut();
+        if (i < n) p.move(13, -1.6).set({ slab: true, tempo }).flat(4.4 - d * 0.8).ramp(4.5, 1.125).cut();
       }
       p.move(13, -2.5).runout(10, 2).flat(24).cut();
     },
@@ -1672,8 +1674,9 @@
       return best;
     }
 
-    // Berührt ein Punkt eine Fahrbahn von ihrer befahrbaren Seite aus?
-    touch(x, y) {
+    // Berührt ein Punkt eine Fahrbahn? Von oben liefert es die Stelle zum Aufsetzen,
+    // von unten (up) die Richtung und Tiefe, um die das Motorrad zurückprallt.
+    touch(x, y, up = false) {
       const b = this.b;
       // Tempo dieses Punkts, einschließlich der Drehung um den Mittelpunkt
       const pvx = b.vx - b.w * (y - b.cy);
@@ -1716,7 +1719,17 @@
           const ny = ex / l;
           const d = px * nx + py * ny;
           const vn = vx * nx + vy * ny;
-          if (d < 0 && vn < 0 && d - vn * DT > -0.4) return { strip: k, s: a.s + u * l };
+          const was = d - vn * DT;
+          if (up) {
+            if (vn <= 0 || !((was < -UNDER && d >= -UNDER) || (was < 0 && d >= 0 && k !== b.graceStrip))) continue;
+            const e = Math.atan2(ny, nx) + (st.posed ? st.ang : 0);
+            const o = { nx: Math.cos(e), ny: Math.sin(e), vn, deep: d + UNDER };
+            // Hängt nur ein Rad unter der Kante, setzt gleich das andere oben auf.
+            if ((b.cx - x) * o.nx + (b.cy - y) * o.ny + d < 0) return o;
+            continue;
+          }
+          // An der vorderen Kante darf es etwas ungenauer sein
+          if (d < 0 && vn < 0 && was > (a.s < 1 ? -0.4 : -0.15)) return { strip: k, s: a.s + u * l };
         }
       }
       return null;
@@ -1741,9 +1754,16 @@
         b.w = Math.min(spin, b.w + spin * 2.4 * DT);
       } else if (!b.free) {
         b.w -= b.w * 5 * DT;
-        // Sanfter Ausgleich zur Fahrbahn, nur bei leichter Schräglage.
-        const off = wrap((floor ? floor.h : 0) - b.a);
-        if (Math.abs(off) < 75 * DEG) b.w += off * 2 * DT;
+        if (b.rot < 0.35) {
+          // Ohne Salto folgt die Nase dem Flug und legt sich kurz vor dem Aufsetzen an die Bahn.
+          const near = floor && b.vy < 0 && b.cy - floor.y < -b.vy * 0.4 + CG;
+          const off = wrap((near ? floor.h : Math.atan2(b.vy, b.vx)) - b.a);
+          if (Math.abs(off) < 100 * DEG) b.w += (clamp(off * 5, -5, 5) - b.w) * 9 * DT;
+        } else {
+          // Sanfter Ausgleich zur Fahrbahn, nur bei leichter Schräglage.
+          const off = wrap((floor ? floor.h : 0) - b.a);
+          if (Math.abs(off) < 75 * DEG) b.w += off * 2 * DT;
+        }
       }
       b.a += b.w * DT;
       const before = Math.floor((b.rot + 0.5) / TAU);
@@ -1764,6 +1784,17 @@
       if (hit) {
         this.land(hit);
         return;
+      }
+      // Von unten sind Plattformen fest: Das Motorrad prallt ab und fällt.
+      const top = this.touch(b.x - n * HEAD, b.y + c * HEAD, true) || this.touch(...rear, true) || this.touch(...front, true);
+      if (top) {
+        b.vx -= 1.25 * top.vn * top.nx;
+        b.vy -= 1.25 * top.vn * top.ny;
+        b.cx -= top.deep * top.nx;
+        b.cy -= top.deep * top.ny;
+        b.w *= 0.3;
+        this.follow();
+        this.emit('bump', { x: b.cx, y: b.cy });
       }
       // Vor einer Wand prallt das Motorrad ab und fällt in die Lücke.
       for (let i = Math.max(1, this.low); i < this.strips.length; i++) {
@@ -1801,8 +1832,12 @@
       const vx = b.vx - sv.x;
       const vy = b.vy - sv.y;
       const diff = wrap(b.a - q.h);
+      if (Math.abs(diff) > STEEP) {
+        this.crash('steep');
+        return;
+      }
       // Berührt ein Rad zuerst, richtet sich das Motorrad auf. Stürzen kann es
-      // nur auf dem Dach, siehe stepAir.
+      // auf dem Dach (siehe stepAir) oder fast senkrecht auf einem Rad.
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
       const perfect = counts && Math.abs(diff) <= PERFECT;

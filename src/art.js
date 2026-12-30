@@ -285,7 +285,8 @@
   }
 
   const cache = {};
-  // Zeichnet Himmel und Kulissen einer Welt. ox/oy: Kameraposition in Pixeln.
+  // Zeichnet Himmel und Kulissen einer Welt. ox/oy: Kameraposition in Pixeln,
+  // unabhängig vom Zoom, sonst springt der Hintergrund, wenn die Kamera heranfährt.
   function backdrop(ctx, i, W, H, ox, oy, a) {
     const key = i + '|' + W + '|' + H;
     let c = cache[i];
@@ -296,7 +297,7 @@
     const put = (img, speed, drop) => {
       const w = TW * k;
       const h = TH * k;
-      const y = H * 0.3 + drop + Math.max(-60, Math.min(120, oy * speed * 0.4));
+      const y = H * 0.3 + drop + Math.max(-60, Math.min(120, oy * speed * 0.35));
       let x = -((ox * speed) % w);
       if (x > 0) x -= w;
       for (; x < W; x += w) ctx.drawImage(img, x, y, w, h);
@@ -305,8 +306,8 @@
         if (i !== 3) ctx.fillRect(0, y + h - 1, W, H - y - h + 2);
       }
     };
-    put(c.far, 0.05, 0);
-    put(c.near, 0.14, H * 0.1);
+    put(c.far, 0.018, 0);
+    put(c.near, 0.045, H * 0.1);
     ctx.globalAlpha = 1;
   }
 

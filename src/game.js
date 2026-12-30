@@ -15,6 +15,7 @@
     loop: 'Im Looping abgerissen',
     saw: 'In die Säge geraten',
     spike: 'In die Stacheln geraten',
+    steep: 'Zu senkrecht aufgekommen',
   };
   const FLIP_NAMES = ['', 'Flip', 'Doppelflip', 'Dreifachflip'];
   const HINTS = ['Halten gibt Gas', 'In der Luft halten: Salto rückwärts', 'Loslassen und auf den Rädern landen'];
@@ -102,7 +103,11 @@
   function setMode(m) {
     if (m !== 'ride') floats = [];
     mode = m;
-    document.body.className = m + ' ' + sel.mode;
+    document.body.className = m + ' ' + sel.mode + (paused ? ' paused' : '');
+  }
+  function setPaused(on) {
+    paused = on;
+    document.body.classList.toggle('paused', on);
   }
   function setWorld(i, soft) {
     if (soft && i !== world) fade = { from: world, t: 0 };
@@ -200,11 +205,8 @@
   // ---- Eingabe: ein Finger, Maus oder Leertaste ----
   function press() {
     audio.unlock();
-    if (paused) {
-      paused = false;
-      audio.sleep(false);
-      showHint();
-    } else if (mode === 'home') start();
+    if (paused) resume();
+    else if (mode === 'home') start();
     else if (mode === 'over' || mode === 'won') {
       // Kurze Sperre, damit der Finger von eben nicht sofort weiterschaltet.
       if (performance.now() - endAt < (mode === 'won' ? 900 : 350)) return;
@@ -233,12 +235,33 @@
     if (!e.repeat) press();
   });
   addEventListener('keyup', release);
+  function resume() {
+    setPaused(false);
+    audio.sleep(false);
+    showHint();
+  }
+  // Aus der Pause heraus aufhören: Eingesammeltes bleibt erhalten.
+  function leave(next) {
+    earn(0);
+    setPaused(false);
+    audio.sleep(false);
+    next();
+  }
+  $('pause').addEventListener('click', () => { audio.unlock(); pause(); });
+  $('resume').addEventListener('click', () => { audio.unlock(); resume(); });
+  $('redo').addEventListener('click', () => leave(() => start(true)));
+  $('quit').addEventListener('click', () => leave(home));
+  addEventListener('keydown', (e) => {
+    if (mode !== 'ride' || e.repeat || !['Escape', 'KeyP'].includes(e.code)) return;
+    if (paused) resume();
+    else pause();
+  });
   function pause() {
     release();
     audio.sleep(true);
     if (mode === 'ride' && !paused) {
-      paused = true;
-      $('hint').textContent = 'Pause. Tippen, um weiterzufahren';
+      setPaused(true);
+      $('hint').textContent = '';
     }
   }
   addEventListener('blur', pause);
@@ -326,7 +349,7 @@
         if (p > (prog[sel.i] || 0)) save('levels', { ...prog, [sel.i]: (prog[sel.i] = p) });
         note = `Level ${sel.i + 1}, ${p} % geschafft`;
       }
-      $('why').textContent = (sim.off && e.reason !== 'head' ? (sim.off === 2 ? 'Zu früh von der Waage gefahren' : sim.off < 0 ? 'Zu langsam abgesprungen' : 'Zu schnell abgesprungen') : REASONS[e.reason]);
+      $('why').textContent = (sim.off && !['head', 'steep'].includes(e.reason) ? (sim.off === 2 ? 'Zu früh von der Waage gefahren' : sim.off < 0 ? 'Zu langsam abgesprungen' : 'Zu schnell abgesprungen') : REASONS[e.reason]);
       $('best').textContent = note;
       $('tap').textContent = 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
@@ -1103,13 +1126,14 @@
     e2.clearRect(0, 0, W, H);
     const wide = Math.max(1, W / H / 0.75);
     S = W / (cam.w * wide);
+    const still = W / (22 * wide); // fester Maßstab für den Hintergrund
     const j = shake * shake * 1.8;
     ox = cam.x + (Math.random() - 0.5) * j;
     oy = cam.y + (Math.random() - 0.5) * j;
     if (fade) {
-      backdrop(M, fade.from, W, H, ox * S, oy * S, 1);
-      backdrop(M, world, W, H, ox * S, oy * S, fade.t);
-    } else backdrop(M, world, W, H, ox * S, oy * S, 1);
+      backdrop(M, fade.from, W, H, cam.x * still, cam.y * still, 1);
+      backdrop(M, world, W, H, cam.x * still, cam.y * still, fade.t);
+    } else backdrop(M, world, W, H, cam.x * still, cam.y * still, 1);
 
     const left = ox - W / S / 2 - 6;
     const right = ox + W / S / 2 + 6;

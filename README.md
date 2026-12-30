@@ -38,6 +38,9 @@ bewusst keine. Dafür zoomt die Kamera vorher heraus (`view`), damit man die Ste
 Auf den Balkenwaagen (`waage` in `src/sim.js`) bleibt man ohne Gas stehen. Die Seite unter dem Motorrad sinkt,
 und erst wenn sie unten ist, reicht die Rampe für den Sprung.
 
+Plattformen sind von unten fest (`touch(…, true)` in `src/sim.js`), und wer steiler als 70 Grad zur Bahn aufkommt, stürzt.
+Ohne Salto folgt die Nase in der Luft der Flugbahn, deshalb trifft das nur misslungene Saltos.
+
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
 
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,

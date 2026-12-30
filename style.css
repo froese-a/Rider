@@ -40,6 +40,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .modes b { font-size: 18px; }
 .modes span { color: var(--soft); font-weight: 500; font-size: 14px; }
 .modes button[aria-pressed=true] { border-color: var(--a); box-shadow: inset 0 0 22px -6px var(--a); }
+#pause { position: fixed; top: calc(32px + env(safe-area-inset-top)); right: 14px; width: 50px; padding: 0; display: none; border-radius: 4px 14px; }
+.ride #pause { display: block; }
+.paused #pause { display: none; }
+#pause svg { width: 26px; height: 26px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+#stop { padding-top: 190px; background: rgb(4 4 15 / .55); }
+.paused #stop { display: flex; }
+#stop h2 { font-size: 52px; text-shadow: 0 0 26px var(--a); }
 #end { padding-top: 172px; }
 #why { font-size: 30px; line-height: 1.1; text-shadow: 0 2px 14px #000; }
 #best { margin-top: 8px; font-size: 18px; text-shadow: 0 2px 8px #000; }
