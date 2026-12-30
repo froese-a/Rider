@@ -351,7 +351,9 @@
   }
   const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z"/><path d="M2 9h20M8 9l4 12 4-12-4-6z"/></svg>';
   const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const after = () => ({ mode: 'level', i: Math.min(sel.i + 1, LEVELS.length - 1) });
   function win() {
+    save('sel', after()); // auch wer die Seite jetzt schließt, macht beim nächsten Level weiter
     const first = prog[sel.i] !== 100;
     prog[sel.i] = 100;
     save('levels', prog);
@@ -1263,7 +1265,10 @@
   $('mEndless').addEventListener('click', () => { sel = { mode: 'endless', i: sel.i }; home(); });
   $('play').addEventListener('click', () => { audio.unlock(); start(); });
   $('again').addEventListener('click', () => { audio.unlock(); start(); });
-  $('menu').addEventListener('click', home);
+  $('menu').addEventListener('click', () => {
+    if (mode === 'won') sel = after(); // geschafft: auf der Startseite steht schon das nächste Level
+    home();
+  });
 
   // ---- Garage ----
   let tab = 'bikes';
