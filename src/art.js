@@ -285,12 +285,16 @@
   }
 
   const cache = {};
-  // Zeichnet Himmel und Kulissen einer Welt. ox/oy: Kameraposition in Pixeln,
-  // unabhängig vom Zoom, sonst springt der Hintergrund, wenn die Kamera heranfährt.
-  function backdrop(ctx, i, W, H, ox, oy, a) {
+  function scenery(i, W, H) {
     const key = i + '|' + W + '|' + H;
     let c = cache[i];
     if (!c || c.key !== key) c = cache[i] = { key, sky: sky(i, W, H), far: layer(i, false), near: layer(i, true) };
+    return c;
+  }
+  // Zeichnet Himmel und Kulissen einer Welt. ox/oy: Kameraposition in Pixeln,
+  // unabhängig vom Zoom, sonst springt der Hintergrund, wenn die Kamera heranfährt.
+  function backdrop(ctx, i, W, H, ox, oy, a) {
+    const c = scenery(i, W, H);
     ctx.globalAlpha = a;
     ctx.drawImage(c.sky, 0, 0, W, H);
     const k = Math.max(0.8, H / 900);
@@ -311,5 +315,5 @@
     ctx.globalAlpha = 1;
   }
 
-  globalThis.RiderArt = { WORLDS, backdrop, alpha, canvas };
+  globalThis.RiderArt = { WORLDS, backdrop, scenery, alpha, canvas };
 }
