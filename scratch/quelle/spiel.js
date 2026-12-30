@@ -35,12 +35,24 @@ let unten = 1;
 let bewegt_ab = 1;
 let tempo_urteil = 0;
 let grund = 0;
-let checkpunkt = 0;
+let jagd_nr = 1;
+let jagd_weg = -1;
+let Jx = 0;
+let Jy = 0;
+let mischung = 1;
+let saltos = 0;
+let popup = 0;
+let popup_zeit = 0;
+let Diamanten = 0;
+let dia_fahrt = 0;
+let Level_frei = 1;
+let Zx = 0;
+let Zy = 0;
+let such_ab = 1;
+let zoom_nr = 1;
 let ziel_x = 0;
 let ziel_y = 0;
-let start_x = 0;
 let ton = 0;
-let perfekt = 0;
 let baustein_x = 0;
 let baustein_y = 0;
 // ===== Ergebnisse von Blöcken =====
@@ -82,6 +94,10 @@ const St_zeit = [];
 const St_aus = [];
 const St_weg = [];
 const St_bruch = [];
+const St_u = [];
+const St_u0 = [];
+const St_du = [];
+const St_von = [];
 const Beweglich = [];
 const Sg_bib = [];
 const Sg_x = [];
@@ -89,19 +105,24 @@ const Sg_y = [];
 const Zk_bib = [];
 const Zk_x = [];
 const Zk_y = [];
-
-const Fl_x = [];
-const Fl_y = [];
-const Kp_x = [];
-const Kp_stueck = [];
-const Kp_y = [];
+const Dm_x = [];
+const Dm_y = [];
+const Dm_da = [];
+const Fd_x0 = [];
+const Fd_x1 = [];
+const Fd_y = [];
+const Fd_g = [];
+const Jg_bib = [];
+const Jg_x = [];
+const Jg_y = [];
+const Sicht_x0 = [];
+const Sicht_x1 = [];
+const Reihe = [];
 
 // ===== Level bauen =====
-// Setzt einen Baustein ans Ende der Strecke, z. B. "H20" = Hügel, Stufe 2, Variante 0.
-function baue(name) {
-  let n = find(Bst_name, name);
+// Adds section n (see the lists "Bst_...") to the end of the track.
+function baue(n) {
   let i = 0;
-  if (n == 0) { return; }
   for (i = Bst_s0[n]; i <= Bst_s1[n]; i++) {
     St_bib.push(i);
     St_x.push(baustein_x);
@@ -121,6 +142,10 @@ function baue(name) {
     St_aus.push(0);
     St_weg.push(0);
     St_bruch.push(-1);
+    St_u.push(0);
+    St_u0.push(0);
+    St_du.push(0);
+    St_von.push(-1);
     if (Stk_art[i] > 0) { Beweglich.push(St_bib.length); }
   }
   for (i = Bst_w0[n]; i <= Bst_w1[n]; i++) {
@@ -133,52 +158,68 @@ function baue(name) {
     Zk_x.push(baustein_x);
     Zk_y.push(baustein_y);
   }
-  for (i = Bst_f0[n]; i <= Bst_f1[n]; i++) {
-    Fl_x.push(baustein_x + Flg_x[i]);
-    Fl_y.push(baustein_y + Flg_y[i]);
+  for (i = Bst_d0[n]; i <= Bst_d1[n]; i++) {
+    Dm_x.push(baustein_x + Dia_x[i]);
+    Dm_y.push(baustein_y + Dia_y[i]);
+    Dm_da.push(1);
+  }
+  if (Bst_f[n] > 0) {
+    for (i = Bst_f[n]; i <= Bst_f[n] + 1; i++) {
+      Fd_x0.push(baustein_x + Feld_x0[i]);
+      Fd_x1.push(baustein_x + Feld_x1[i]);
+      Fd_y.push(baustein_y + Feld_y[i]);
+      Fd_g.push(Feld_g[i]);
+    }
+  }
+  if (Bst_j[n] > 0) {
+    Jg_bib.push(Bst_j[n]);
+    Jg_x.push(baustein_x);
+    Jg_y.push(baustein_y);
+  }
+  if (Bst_sicht[n] > 0) {
+    Sicht_x0.push(baustein_x - 6);
+    Sicht_x1.push(baustein_x + Bst_sicht[n]);
   }
   baustein_x += Bst_ex[n];
   baustein_y += Bst_ey[n];
 }
-// Baut das Level aus der Liste "Level_Strecke". Jeder Buchstabe ist ein Baustein, | ist ein Kontrollpunkt. Du kannst dort eigene Strecken eintragen!
+// Builds a level. Its sections are always the same, but their order is shuffled each time you open it. After a crash the order stays.
 function lade_level(nr) {
   let i = 0;
-  let c = 0;
-  let d = 0;
+  let k = 0;
+  let m = 0;
   St_bib.length = 0; St_x.length = 0; St_y.length = 0; St_x0.length = 0; St_x1.length = 0;
   St_bew.length = 0; St_ang.length = 0; St_cos.length = 0; St_sin.length = 0; St_dx.length = 0; St_dy.length = 0;
   St_va.length = 0; St_vx.length = 0; St_vy.length = 0; St_zeit.length = 0; St_aus.length = 0; St_weg.length = 0; St_bruch.length = 0;
+  St_u.length = 0; St_u0.length = 0; St_du.length = 0; St_von.length = 0;
   Beweglich.length = 0;
   Sg_bib.length = 0; Sg_x.length = 0; Sg_y.length = 0;
   Zk_bib.length = 0; Zk_x.length = 0; Zk_y.length = 0;
-  Fl_x.length = 0; Fl_y.length = 0;
-  Kp_x.length = 0; Kp_stueck.length = 0; Kp_y.length = 0;
+  Dm_x.length = 0; Dm_y.length = 0; Dm_da.length = 0;
+  Fd_x0.length = 0; Fd_x1.length = 0; Fd_y.length = 0; Fd_g.length = 0;
+  Jg_bib.length = 0; Jg_x.length = 0; Jg_y.length = 0;
+  Sicht_x0.length = 0; Sicht_x1.length = 0;
+  Reihe.length = 0;
+  for (i = Lvl_b0[nr]; i <= Lvl_b1[nr]; i++) { Reihe.push(i); }
+  for (i = Reihe.length; i > 1; i--) {
+    mischung = mischung * 48271 % 2147483647;
+    k = mischung % i + 1;
+    m = Reihe[i];
+    Reihe[i] = Reihe[k];
+    Reihe[k] = m;
+  }
   baustein_x = -22;
   baustein_y = 0;
-  baue("<");
-  for (i = 1; i <= size(Level_Strecke[nr]); i++) {
-    c = letter(Level_Strecke[nr], i);
-    if (c == "|") {
-      Kp_x.push(baustein_x + 9);
-      Kp_stueck.push(St_bib.length + 1);
-      Kp_y.push(baustein_y);
-      baue("|");
-    } else {
-      // Schwierigkeit 0 bis 5; Zwischenwerte werden fest über die Strecke verteilt
-      d = floor(Level_Schwere[nr] * 5 + (i * 7 + nr * 3) % 10 / 10);
-      if (d > 5) { d = 5; }
-      baue(join(c, join(d, (i + nr) % 2)));
-    }
-  }
+  baue(1);
+  for (i = 1; i <= Reihe.length; i++) { baue(Reihe[i]); }
   ziel_x = baustein_x + 12;
   ziel_y = baustein_y;
-  baue(">");
+  baue(2);
   welt_nr = floor((nr - 1) / 25) % 4 + 1;
-  checkpunkt = 0;
-  start_am_checkpunkt();
+  an_den_start();
 }
-// Stellt alle beweglichen Teile zurück und das Bike an den letzten Kontrollpunkt.
-function start_am_checkpunkt() {
+// Puts the bike back to the start and resets everything that moves.
+function an_den_start() {
   let i = 0;
   let k = 0;
   let n = 0;
@@ -188,24 +229,31 @@ function start_am_checkpunkt() {
     St_ang[i] = 0; St_cos[i] = 1; St_sin[i] = 0;
     St_dx[i] = 0; St_dy[i] = 0; St_va[i] = 0; St_vx[i] = 0; St_vy[i] = 0;
     St_zeit[i] = -1; St_aus[i] = 0; St_weg[i] = 0; St_bruch[i] = -1;
+    St_u[i] = 0; St_u0[i] = 0; St_du[i] = 0; St_von[i] = -1;
     St_bew[i] = 1;
     if (Stk_art[n] == 9) { St_bew[i] = 0; }
+    if (Stk_art[n] == 12) { St_bew[i] = 0; St_aus[i] = 1; }
     if (Stk_art[n] == 1) { St_aus[i] = 1; drehe_stueck(i, Stk_a[n]); }
-    if (Stk_art[n] == 7) { drehe_stueck(i, Stk_a[n]); }
+    if (Stk_art[n] == 7 || Stk_art[n] == 13) { drehe_stueck(i, Stk_a[n]); }
   }
+  for (k = 1; k <= Dm_da.length; k++) { Dm_da[k] = 1; }
   t = 0;
   v = 0; vx = 0; vy = 0; dreh = 0; gedreht = 0;
   boden = 1; neigung = 0; neigung_v = 0;
   luftzeit = 0; schonzeit = 0; schon_stueck = 0; frei = 0;
-  tempo_urteil = 0; grund = 0; perfekt = 0;
+  tempo_urteil = 0; grund = 0; saltos = 0; popup = 0; popup_zeit = 0;
+  dia_fahrt = 0;
   winkel = 0;
   unten = 1;
   bewegt_ab = 1;
-  if (checkpunkt == 0) { stueck = 1; s = 22; }
-  else { stueck = Kp_stueck[checkpunkt]; s = 9; }
+  such_ab = 1;
+  zoom_nr = 1;
+  jagd_nr = 1;
+  jagd_weg = -1;
+  stueck = 1;
+  s = 22;
   setze_auf_bahn();
   mx = cx;
-  start_x = cx;
 }
 
 // ===== Fahrbahn =====
@@ -214,7 +262,7 @@ function drehe_stueck(i, grad) {
   St_cos[i] = cos(grad);
   St_sin[i] = sin(grad);
 }
-// Rechnet einen Punkt des Stücks i in die Welt um: Ergebnis in Wx, Wy.
+// Converts a point of track piece i to world coordinates: result in Wx, Wy.
 function welt(i, lx, ly) {
   let n = 0;
   let ux = 0;
@@ -230,7 +278,7 @@ function welt(i, lx, ly) {
     Wy = St_y[i] + Stk_py[n] + St_dy[i] + ux * St_sin[i] + uy * St_cos[i];
   }
 }
-// Schließt Stück i+1 gerade fahrbar an Stück i an?
+// Is piece i+1 connected to piece i right now?
 function pruefe_verbunden(i) {
   let ex = 0;
   let ey = 0;
@@ -246,7 +294,7 @@ function pruefe_verbunden(i) {
   welt(i + 1, Pkt_x[p], Pkt_y[p]);
   if (abs(ex - Wx) < 0.3 && abs(ey - Wy) < 0.3) { verbunden = 1; }
 }
-// Punkt auf der Fahrbahn bei Strecke l von Stück i: Ax, Ay, Richtung Ah, Krümmung Ak.
+// Point on the track at distance l of piece i: Ax, Ay, direction Ah, curvature Ak.
 function punkt(i, l) {
   let k = i;
   let r = l;
@@ -291,9 +339,10 @@ function punkt(i, l) {
   if (u < 0) { u = 0; Ak = 0; }
   if (u > 1) { u = 1; Ak = 0; }
   Ah = Pkt_h[lo] + (Pkt_h[hi] - Pkt_h[lo]) * u + St_ang[k];
-  Aloop = Stk_loop[n];
+  Aloop = 0;
+  if (r >= Stk_l0[n] - 0.01 && r <= Stk_l1[n] + 0.01) { Aloop = 1; }
 }
-// Winkel eines Pfeils (dx, dy) in Grad: Ergebnis in Rw.
+// Angle of an arrow (dx, dy) in degrees: result in Rw.
 function richtung(dx, dy) {
   if (dx == 0) {
     Rw = 90;
@@ -303,7 +352,7 @@ function richtung(dx, dy) {
     if (dx < 0) { Rw += 180; }
   }
 }
-// Tempo eines Punkts auf einem beweglichen Stück: Vx, Vy.
+// Speed of a point on a moving piece: Vx, Vy.
 function tempo_bei(i, px, py) {
   Vx = 0;
   Vy = 0;
@@ -312,7 +361,7 @@ function tempo_bei(i, px, py) {
     Vy = St_vy[i] + St_va[i] / 57.29578 * (px - St_x[i] - Stk_px[St_bib[i]] - St_dx[i]);
   }
 }
-// Stellt das Bike mit beiden Rädern auf die Fahrbahn.
+// Puts both wheels of the bike on the track.
 function setze_auf_bahn() {
   let rx = 0;
   let ry = 0;
@@ -334,7 +383,7 @@ function folge_mitte() {
   x = cx + sin(winkel) * 0.62;
   y = cy - cos(winkel) * 0.62;
 }
-// Passt das Tempo? -1 zu langsam, 0 richtig, 1 zu schnell.
+// Is the speed right? -1 too slow, 0 fine, 1 too fast.
 function beurteile_tempo(i) {
   let n = St_bib[i];
   let hoch = 0;
@@ -351,7 +400,7 @@ function beurteile_tempo(i) {
 }
 
 // ===== Bewegliche Teile =====
-// Aufzüge, Schaukeln und Sägen hängen an der Position des Bikes, nicht an der Uhr. So stehen sie bei der Ankunft immer gleich.
+// Lifts and saws depend on where the bike is, not on the clock. So they are always in the same place when you arrive.
 function bewege_teile() {
   let j = 0;
   let i = 0;
@@ -362,13 +411,13 @@ function bewege_teile() {
   let nah = 0;
   mv = (cx - mx) * 120;
   mx = cx;
-  while (unten < St_bib.length && St_x1[unten] < x - 35) { unten += 1; }
-  while (bewegt_ab < Beweglich.length && St_x1[Beweglich[bewegt_ab]] < x - 45) { bewegt_ab += 1; }
+  while (unten < St_bib.length && St_x1[unten] < x - 50) { unten += 1; }
+  while (bewegt_ab < Beweglich.length && St_x1[Beweglich[bewegt_ab]] < x - 50) { bewegt_ab += 1; }
   j = bewegt_ab;
   while (j <= Beweglich.length) {
     i = Beweglich[j];
     j += 1;
-    if (St_x0[i] > x + 60) {
+    if (St_x0[i] > x + 100) {
       j = Beweglich.length + 1;
     } else {
       n = St_bib[i];
@@ -400,23 +449,84 @@ function bewege_teile() {
           }
         }
       }
-      if (art == 2 || art == 3 || art == 6) {
+      if (art == 2 || art == 3) {
         q = Stk_b[n] * (cx - St_x0[i]) / 17 + Stk_c[n];
         u = Stk_a[n] * Stk_b[n] / 57.29578 * cos(q) * mv / 17;
         q = Stk_a[n] * sin(q);
         if (art == 2) { St_dy[i] = q; St_vy[i] = u; }
         if (art == 3) { St_dx[i] = q; St_vx[i] = u; }
-        if (art == 6) { drehe_stueck(i, q); St_va[i] = u; }
       }
-      if (art == 4) {
-        if (St_zeit[i] < 0 && St_x0[i] - cx < Stk_c[n]) { St_zeit[i] = 0; }
-        if (St_zeit[i] >= 0 && St_zeit[i] < Stk_b[n]) {
-          St_zeit[i] += 1 / 120;
-          u = St_zeit[i] / Stk_b[n];
+      if (art == 10) {
+        // Switch: swings over while the bike rides the loop behind it
+        if (St_aus[i] == 0 && boden == 1 && stueck == i + 1) {
+          u = s / (Stk_len[St_bib[i + 1]] * 0.82);
           if (u > 1) { u = 1; }
+          if (u > St_u[i]) { St_u[i] = u; }
+          u = St_u[i];
           drehe_stueck(i, Stk_a[n] * u * u * (3 - 2 * u));
-          St_va[i] = Stk_a[n] * 6 * u * (1 - u) / Stk_b[n];
+          if (u == 1) { St_aus[i] = 1; St_aus[i + 2] = 0; ton = 4; }
         }
+      }
+      if (art == 11) {
+        // Turning part: stands still until the bike is on it
+        if (boden == 1 && stueck == i) {
+          if (St_von[i] < 0) {
+            St_von[i] = s;
+            if (s > Stk_len[n] * 0.7) { St_von[i] = Stk_len[n] * 0.7; }
+            St_u0[i] = St_u[i];
+          }
+          u = (s - St_von[i]) / (Stk_len[n] - St_von[i] - 0.4);
+          if (u < 0) { u = 0; }
+          if (u > 1) { u = 1; }
+          q = (St_u0[i] + (1 - St_u0[i]) * u - St_u[i]) * 120;
+          u = 1.35 * abs(v) / Stk_len[n];
+          if (q > u) { q = u; }
+          if (q < 0) { q = 0; }
+          St_du[i] = q;
+        } else {
+          St_von[i] = -1;
+          St_du[i] = St_du[i] * (1 - 4 / 120);
+        }
+        if (St_du[i] > 0) {
+          St_u[i] += St_du[i] / 120;
+          if (St_u[i] > 1) { St_u[i] = 1; }
+          u = St_u[i];
+          u = u * u * (3 - 2 * u);
+          St_va[i] = (Stk_a[n] * u - St_ang[i]) * 120;
+          drehe_stueck(i, Stk_a[n] * u);
+          if (Stk_c[n] != 0) {
+            St_vx[i] = (Stk_b[n] * u - St_dx[i]) * 120;
+            St_vy[i] = (Stk_c[n] * u - St_dy[i]) * 120;
+            St_dx[i] = Stk_b[n] * u;
+            St_dy[i] = Stk_c[n] * u;
+          }
+        } else {
+          St_va[i] = 0;
+          St_vx[i] = 0;
+          St_vy[i] = 0;
+        }
+      }
+      if (art == 13) {
+        // Balance: the side you stand on slowly sinks
+        if (boden == 1 && stueck == i) {
+          u = (St_x[i] + Stk_px[n] - x) / (Stk_len[n] / 2);
+          if (u < -1) { u = -1; }
+          if (u > 1) { u = 1; }
+          if (u > 0) { q = Stk_c[n] * (0.35 + 0.65 * u); } else { q = Stk_c[n] * 0.8 * u; }
+        } else {
+          q = (Stk_a[n] - St_ang[i]) * 1.5;
+          if (q > 28.65) { q = 28.65; }
+          if (q < -28.65) { q = -28.65; }
+        }
+        St_va[i] += (q - St_va[i]) * 4 / 120;
+        q = St_ang[i] + St_va[i] / 120;
+        if (q > Stk_b[n]) {
+          if (St_va[i] > 5) { ton = 4; }
+          q = Stk_b[n];
+          St_va[i] = 0;
+        }
+        if (q < Stk_a[n]) { q = Stk_a[n]; St_va[i] = 0; }
+        drehe_stueck(i, q);
       }
       if (art == 5) {
         if (boden == 1 && stueck == i) {
@@ -457,16 +567,17 @@ function bewege_teile() {
     }
   }
 }
-// Startet die Bruchwelle: Die Platten brechen der Reihe nach hinter dem Bike weg.
+// Starts the crumbling: plates break one after another behind the bike.
 function brich_platten(i) {
   let k = i;
   let welle = Stk_welle[St_bib[i]];
-  while (k <= St_bib.length && Stk_art[St_bib[k]] == 9) {
+  let lauf = Stk_lauf[St_bib[i]];
+  while (k <= St_bib.length && Stk_lauf[St_bib[k]] == lauf) {
     St_bruch[k] = t + (k - i + 1) * welle + 0.02;
     k += 1;
   }
   k = i - 1;
-  while (k > 0 && Stk_art[St_bib[k]] == 9) {
+  while (k > 0 && Stk_lauf[St_bib[k]] == lauf) {
     St_bruch[k] = t + (i - k) * 0.05;
     k -= 1;
   }
@@ -478,10 +589,11 @@ function springe_ab(kante) {
   punkt(stueck, s);
   art = Stk_art[St_bib[stueck]];
   tempo_bei(stueck, Ax, Ay);
-  if (St_weg[stueck] == 1 || art == 6 || art == 7) { Vx = 0; Vy = 0; }
+  if (St_weg[stueck] == 1 || art == 7 || art == 11 || art == 13) { Vx = 0; Vy = 0; }
   beurteile_tempo(stueck);
   tempo_urteil = urteil;
   if (St_weg[stueck] == 1 && Stk_vhi[St_bib[stueck]] > 0) { tempo_urteil = -1; }
+  if (art == 13 && St_ang[stueck] < Stk_b[St_bib[stueck]] * 0.6) { tempo_urteil = 2; }
   boden = 0;
   vx = cos(Ah) * v + Vx;
   vy = sin(Ah) * v + Vy;
@@ -489,6 +601,7 @@ function springe_ab(kante) {
   if (dreh > 68.75) { dreh = 68.75; }
   if (dreh < -114.6) { dreh = -114.6; }
   gedreht = 0;
+  saltos = 0;
   luftzeit = 0;
   schonzeit = 0.1;
   if (kante == 1) { schonzeit = 0.3; }
@@ -497,7 +610,7 @@ function springe_ab(kante) {
   neigung_v = 0;
   frei = 0;
 }
-// Ein Zeitschritt am Boden: Halten gibt Gas, Loslassen lässt ausrollen.
+// One time step on the ground: hold to speed up, let go to roll.
 function schritt_boden() {
   let n = 0;
   let q = 0;
@@ -519,6 +632,10 @@ function schritt_boden() {
   }
   if (v > Tempo_max) { v -= (v - Tempo_max) * 0.9 / 120; }
   n = St_bib[stueck];
+  if (Stk_brems[n] > 0 && gedrueckt == 0 && v > 0) {
+    v -= Stk_brems[n] / 120;
+    if (v < 0) { v = 0; }
+  }
   if (Stk_min[n] > 0 && v > 0 && v < Stk_min[n]) {
     v += 0.5;
     if (v > Stk_min[n]) { v = Stk_min[n]; }
@@ -553,6 +670,7 @@ function schritt_boden() {
       stueck += 1;
     } else {
       s = Stk_len[n];
+      if (Stk_schuss[n] > 0) { v = Stk_schuss[n]; ton = 3; }
       springe_ab(1);
       cx += vx / 120;
       cy += vy / 120;
@@ -575,11 +693,11 @@ function schritt_boden() {
   neigung += neigung_v / 120;
   setze_auf_bahn();
   punkt(stueck, s);
-  q = v * v * Ak + Schwerkraft * cos(Ah);
+  q = v * v * Ak + Schwerkraft * cos(Ah) + Stk_haft[St_bib[stueck]];
   if (Aloop == 1 && gedrueckt == 1) { q += 6; }
   if (q < -0.5) { springe_ab(0); }
 }
-// Fahrbahn unter dem Bike suchen: unter_da, unter_y, unter_h.
+// Finds the track below the bike.
 function suche_boden(px, py) {
   let k = unten;
   let n = 0;
@@ -591,7 +709,7 @@ function suche_boden(px, py) {
   while (k <= St_bib.length) {
     if (St_x0[k] > px + 12) { return; }
     n = St_bib[k];
-    if (St_weg[k] == 0 && St_aus[k] == 0 && Stk_loop[n] == 0 && px > St_x0[k] - 5 && px < St_x1[k] + 5) {
+    if (St_weg[k] == 0 && St_aus[k] == 0 && px > St_x0[k] - 5 && px < St_x1[k] + 5) {
       p = Stk_p0[n];
       welt(k, Pkt_x[p], Pkt_y[p]);
       while (p < Stk_p1[n]) {
@@ -599,7 +717,7 @@ function suche_boden(px, py) {
         ay = Wy;
         p += 1;
         welt(k, Pkt_x[p], Pkt_y[p]);
-        if (px >= ax && px < Wx) {
+        if (px >= ax && px < Wx && (Pkt_s[p - 1] < Stk_l0[n] - 0.01 || Pkt_s[p] > Stk_l1[n] + 0.01)) {
           q = ay + (Wy - ay) * (px - ax) / (Wx - ax);
           if (q <= py + 0.5 && (unter_da == 0 || q > unter_y)) {
             unter_da = 1;
@@ -612,7 +730,7 @@ function suche_boden(px, py) {
     k += 1;
   }
 }
-// Berührt der Punkt (px, py) eine Fahrbahn von oben? Ergebnis: treffer = Nummer des Stücks oder 0.
+// Does the point (px, py) touch a track from above? Result: number of the piece or 0.
 function beruehrt(px, py) {
   let k = unten;
   let n = 0;
@@ -681,7 +799,7 @@ function beruehrt(px, py) {
     k += 1;
   }
 }
-// Räder berühren die Bahn: Bike richtet sich auf und fährt weiter.
+// Wheels touch the track: the bike straightens up and rides on.
 function lande() {
   let i = treffer;
   let diff = 0;
@@ -708,11 +826,26 @@ function lande() {
   dreh = 0;
   if (zaehlt == 1) {
     ton = 1;
-    if (abs(diff) <= 11) { v += 3; perfekt = 24; ton = 2; }
+    if (abs(diff) <= 11) {
+      v += 3;
+      ton = 2;
+      if (popup_zeit < 10) { popup = 1; popup_zeit = 24; }
+    }
   }
   setze_auf_bahn();
+  if (Stk_sprx[St_bib[i]] > 0) {
+    // Trampoline: always the same bounce
+    springe_ab(0);
+    vx = Stk_sprx[St_bib[i]];
+    vy = Stk_spry[St_bib[i]];
+    dreh = 0 - winkel;
+    if (dreh > 34.38) { dreh = 34.38; }
+    if (dreh < -34.38) { dreh = -34.38; }
+    schonzeit = 0.35;
+    ton = 3;
+  }
 }
-// Ein Zeitschritt in der Luft: Halten dreht das Bike nach kurzer Pause rückwärts um seine Mitte.
+// One time step in the air: after a short pause, holding spins the bike backwards around its centre.
 function schritt_luft() {
   let q = 0;
   let k = 0;
@@ -723,10 +856,13 @@ function schritt_luft() {
   let fx = 0;
   let fy = 0;
   let n = 0;
-  let tief = 0;
+  q = Schwerkraft;
+  for (k = 1; k <= Fd_x0.length; k++) {
+    if (cx > Fd_x0[k] && cx < Fd_x1[k]) { q = q * Fd_g[k]; }
+  }
   luftzeit += 1 / 120;
   schonzeit -= 1 / 120;
-  vy -= Schwerkraft / 120;
+  vy -= q / 120;
   cx += vx / 120;
   cy += vy / 120;
   if (gedrueckt == 1 && luftzeit < Drehpause) {
@@ -748,6 +884,12 @@ function schritt_luft() {
   }
   winkel += dreh / 120;
   gedreht += dreh / 120;
+  if (gedreht > saltos * 360 + 331) {
+    saltos += 1;
+    popup = saltos + 1;
+    if (popup > 4) { popup = 4; }
+    popup_zeit = 30;
+  }
   folge_mitte();
   c = cos(winkel);
   sn = sin(winkel);
@@ -789,7 +931,7 @@ function schritt_luft() {
     k += 1;
   }
 }
-// Lage der Säge i: Gx, Gy.
+// Position of saw i: Gx, Gy.
 function lage_saege(i) {
   let n = Sg_bib[i];
   let q = Sag_w[n] * (cx - Sg_x[i]) / 17 + Sag_ph[n];
@@ -800,6 +942,59 @@ function lage_saege(i) {
     Gy += Sag_kreis[n] * sin(q);
   } else {
     Gy += Sag_amp[n] * sin(q);
+  }
+}
+// How far a moving row of spikes is pushed out right now: Zx, Zy.
+function lage_zacken(n, wo) {
+  let u = 0;
+  Zx = 0;
+  Zy = 0;
+  if (Zck_j1[n] != 0) {
+    u = (cx - wo - Zck_j0[n]) / (Zck_j1[n] - Zck_j0[n]);
+    if (u < 0) { u = 0; }
+    if (u > 1) { u = 1; }
+    u = u * u * (3 - 2 * u);
+    Zx = Zck_ox[n] * (1 - u) + Zck_tx[n] * u;
+    Zy = Zck_oy[n] * (1 - u) + Zck_ty[n] * u;
+  }
+}
+// The chasing saw starts once you pass it: Jx, Jy.
+function jage() {
+  let n = 0;
+  let k = 0;
+  let q = 0;
+  if (jagd_nr > Jg_bib.length) { return; }
+  n = Jg_bib[jagd_nr];
+  if (jagd_weg < 0) {
+    if (cx < Jg_x[jagd_nr] + Jagd_ab[n]) { return; }
+    jagd_weg = 0;
+  }
+  jagd_weg += Jagd_v[n] / 120;
+  k = Jagd_p0[n] + floor(jagd_weg);
+  if (k >= Jagd_p1[n]) {
+    jagd_nr += 1;
+    jagd_weg = -1;
+    return;
+  }
+  q = jagd_weg % 1;
+  Jx = Jg_x[jagd_nr] + Weg_x[k] + (Weg_x[k + 1] - Weg_x[k]) * q;
+  Jy = Jg_y[jagd_nr] + Weg_y[k] + (Weg_y[k + 1] - Weg_y[k]) * q;
+  q = Jagd_r[n] + 0.45;
+  if ((Jx - cx) * (Jx - cx) + (Jy - cy) * (Jy - cy) < q * q) { grund = 2; }
+}
+// Collects diamonds. The search window reaches far back, because loops lead backwards.
+function sammle() {
+  let i = such_ab;
+  while (such_ab < Dm_x.length && Dm_x[such_ab] < cx - 60) { such_ab += 1; }
+  while (i <= Dm_x.length) {
+    if (Dm_x[i] > cx + 60) { return; }
+    if (Dm_da[i] == 1 && (Dm_x[i] - cx) * (Dm_x[i] - cx) + (Dm_y[i] - cy) * (Dm_y[i] - cy) < 3.2) {
+      Dm_da[i] = 0;
+      Diamanten += 1;
+      dia_fahrt += 1;
+      ton = 8;
+    }
+    i += 1;
   }
 }
 function pruefe_gefahren() {
@@ -821,8 +1016,10 @@ function pruefe_gefahren() {
   for (i = 1; i <= Zk_bib.length; i++) {
     n = Zk_bib[i];
     ax = Zk_x[i] + Zck_ax[n];
-    if (abs(ax - cx) < 5) {
-      ay = Zk_y[i] + Zck_ay[n];
+    if (abs(ax - cx) < 10) {
+      lage_zacken(n, Zk_x[i]);
+      ax += Zx;
+      ay = Zk_y[i] + Zck_ay[n] + Zy;
       ex = Zck_bx[n] - Zck_ax[n];
       ey = Zck_by[n] - Zck_ay[n];
       u = ((cx - ax) * ex + (cy - ay) * ey) / (ex * ex + ey * ey);
@@ -834,13 +1031,13 @@ function pruefe_gefahren() {
     }
   }
 }
-// Tiefster Punkt der Strecke in der Nähe: Wer weit darunter ist, ist abgestürzt.
+// If you are far below the lowest track nearby, you have fallen.
 function pruefe_absturz() {
   let k = unten;
   let tief = 99999;
   let q = 0;
   while (k <= St_bib.length) {
-    if (St_x0[k] > x + 20) {
+    if (St_x0[k] > x + 55) {
       k = St_bib.length;
     } else {
       if (St_weg[k] == 0 && St_x1[k] > x - 20) {
@@ -852,7 +1049,7 @@ function pruefe_absturz() {
   }
   if (y < tief - 6) { grund = 4; }
 }
-// Ein Bild = 4 kleine Zeitschritte. zustand: 0 Menü, 1 Fahrt, 2 Sturz, 3 Ziel.
+// One frame = 4 small time steps. State: 0 home, 1 ride, 2 crash, 3 finish, 4 start, 5 levels, 6 shop, 7 code.
 function fahre_ein_bild() {
   let i = 0;
   if (boden == 0) {
@@ -865,12 +1062,11 @@ function fahre_ein_bild() {
       bewege_teile();
       if (boden == 1) { schritt_boden(); } else { schritt_luft(); }
       if (grund == 0) { pruefe_gefahren(); }
+      if (grund == 0) { jage(); }
     }
   }
-  if (perfekt > 0) { perfekt -= 1; }
+  if (popup_zeit > 0) { popup_zeit -= 1; }
+  if (zustand == 1) { sammle(); }
   if (grund > 0) { zustand = 2; return; }
-  if (checkpunkt < Kp_x.length && boden == 1) {
-    if (x >= Kp_x[checkpunkt + 1]) { checkpunkt += 1; ton = 5; }
-  }
   if (boden == 1 && x > ziel_x) { zustand = 3; }
 }

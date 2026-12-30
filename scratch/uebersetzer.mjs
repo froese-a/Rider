@@ -10,6 +10,7 @@ const VALUE = {
   size: ['operator_length', { STRING: 10 }],
   join: ['operator_join', { STRING1: 10, STRING2: 10 }],
   timer: ['sensing_timer'],
+  answer: ['sensing_answer'],
   round: ['operator_round', { NUM: 4 }],
 };
 const MATH = { sin: 'sin', cos: 'cos', atan: 'atan', asin: 'asin', sqrt: 'sqrt', abs: 'abs', floor: 'floor' };
@@ -26,6 +27,7 @@ const STMT = {
   penSize: ['pen_setPenSizeTo', { SIZE: 4 }],
   penColor: ['pen_setPenColorToColor', { COLOR: 9 }],
   wait: ['control_wait', { DURATION: 5 }],
+  ask: ['sensing_askandwait', { QUESTION: 10 }],
   stopSounds: ['sound_stopallsounds'],
   volume: ['sound_setvolumeto', { VOLUME: 4 }],
   deleteClone: ['control_delete_this_clone'],

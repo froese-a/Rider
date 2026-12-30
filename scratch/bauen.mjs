@@ -6,6 +6,7 @@ import { parse, toBlocks, varId, listId, msgId } from './uebersetzer.mjs';
 import { bake } from './strecke.mjs';
 import * as M from './medien.mjs';
 import { FIGUREN } from './quelle/figuren.mjs';
+import { englisch, name as en } from './englisch.mjs';
 import '../src/bikes.js';
 
 const out = process.argv[2] || 'neon-stunt.sb3';
@@ -22,41 +23,53 @@ const snd = (name, s) => ({ name, ...asset(Buffer.from(s.wav, 'base64'), 'wav'),
 
 const m = await M.media();
 const T = m.text;
-const game = parse(read('./quelle/spiel.js') + read('./quelle/zeichnen.js'));
+const game = parse(englisch(read('./quelle/spiel.js') + read('./quelle/zeichnen.js')));
 const data = bake();
 data.Liedlaenge = m.music.map((s) => Math.round(s.secs * 1000) / 1000);
-for (const [k, v] of Object.entries(data)) game.lists.set(k, v);
+for (const [k, v] of Object.entries(data)) game.lists.set(en(k), v);
 
+const BIKE = ['Arrow', 'Hornet', 'Blade', 'Stingray', 'Tank', 'Scarab', 'Comet', 'Phantom'];
+const TRAIL = ['Light band', 'Double beam', 'Pearls', 'Rainbow', 'Lightning', 'Aurora'];
+const WORLD = ['Neon City', 'Ember Canyon', 'Crystal Cave', 'Orbit'];
+const pic = (n, k = n) => png(n, T[k]);
 const costumes = {
-  Spiel: [...m.near.map((p, i) => png('Kulisse ' + (i + 1), p)), vec('weit', M.wideSvg()), vec('saege', M.sawSvg())],
-  Bike: globalThis.RiderBikes.BIKES.map((b) => vec(b.name, M.bikeSvg(b))),
-  Funken: ['#ff2f92', '#1fe5ff', '#ffc21f'].map((c, i) => vec('Funke ' + (i + 1), M.sparkSvg(c))),
-  Titel: [png('Titel', T.titel)],
-  Hilfe: [png('Hilfe', T.hilfe)],
-  Ziffern: [png('LEVEL', T.LEVEL), ...Array.from({ length: 10 }, (_, i) => png('z' + i, T['z' + i]))],
-  Meldung: [['Dach', '1'], ['Saege', '2'], ['Stacheln', '3'], ['Tiefe', '4'], ...['langsam', 'schnell', 'geschafft', 'alle', 'perfekt'].map((k) => [k, k])].map(([n, k]) => png(n, T[k])),
-  Start: [vec('Start', M.startSvg())],
-  Pfeile: [vec('Bike zurück', M.arrowSvg(-1)), vec('Bike vor', M.arrowSvg(1)), vec('Level -10', M.arrowSvg(-1, true)), vec('Level -1', M.arrowSvg(-1)), vec('Level +1', M.arrowSvg(1)), vec('Level +10', M.arrowSvg(1, true))],
-  Menue: [vec('Menü', M.menuSvg())],
-  Ton: [vec('an', M.soundSvg(true)), vec('aus', M.soundSvg(false))],
-  Musik: [vec('leer', M.sparkSvg('#ffffff'))],
+  Spiel: [...m.near.map((p, i) => png('Skyline ' + (i + 1), p)), vec('wide', M.wideSvg()), vec('saw', M.sawSvg()), vec('diamond', M.gemSvg())],
+  Bike: globalThis.RiderBikes.BIKES.map((b, i) => vec(BIKE[i], M.bikeSvg(b))),
+  Funken: ['#ff2f92', '#1fe5ff', '#ffc21f', '#ffe9a3'].map((c, i) => vec('Spark ' + (i + 1), M.sparkSvg(c))),
+  Titel: [pic('Title', 'title')],
+  Hilfe: [pic('Help', 'help')],
+  Tafeln: [pic('Panels', 'panels')],
+  Kacheln: [...Array.from({ length: 100 }, (_, i) => pic(String(i + 1), 't' + (i + 1))), pic('locked', 't0')],
+  Namen: [...BIKE, ...TRAIL, ...WORLD].map((n) => pic(n, n.toUpperCase())),
+  Ziffern: [pic('LEVEL'), ...Array.from({ length: 10 }, (_, i) => pic('z' + i)), vec('diamond', M.gemSvg())],
+  Meldung: ['roof', 'saw', 'spikes', 'fell', 'slow', 'fast', 'early', 'unlocked', 'done', 'all done', 'popup1', 'popup2', 'popup3', 'popup4'].map((n) => pic(n)),
+  Knoepfe: [pic('play', 'PLAY'), pic('levels', 'LEVELS'), pic('shop', 'SHOP'), pic('code', 'CODE'), vec('back', M.backSvg()), vec('left', M.arrowSvg(-1)), vec('right', M.arrowSvg(1)),
+    pic('buy', 'BUY'), pic('use', 'USE'), pic('in use', 'IN USE'), pic('too expensive', 'NO')],
+  Code: [vec('empty', M.sparkSvg('#ffffff'))],
+  Ton: [vec('on', M.soundSvg(true)), vec('off', M.soundSvg(false))],
+  Musik: [vec('empty', M.sparkSvg('#ffffff'))],
 };
+const locked = snd('Locked', m.fx[9]);
 const sounds = {
-  Musik: m.music.map((s, i) => snd('Lied ' + (i + 1), s)),
-  Ton: ['Landung', 'Perfekt', 'Schub', 'Klappe', 'Kontrollpunkt', 'Sturz', 'Ziel'].map((n, i) => snd(n, m.fx[i])),
+  Musik: m.music.map((s, i) => snd('Song ' + (i + 1), s)),
+  Ton: ['Landing', 'Perfect', 'Boost', 'Clack', 'Bell', 'Crash', 'Finish', 'Diamond'].map((n, i) => snd(n, m.fx[i])),
+  Knoepfe: [snd('Buy', m.fx[8]), locked],
+  Kacheln: [locked],
 };
+// Namen der Figuren, wie man sie in Scratch sieht
+const SPRITE = { Spiel: 'Game', Bike: 'Bike', Funken: 'Sparks', Titel: 'Title', Hilfe: 'Help', Tafeln: 'Shop panels', Kacheln: 'Level tiles', Namen: 'Names', Ziffern: 'Numbers', Knoepfe: 'Buttons', Code: 'Save code', Ton: 'Sound', Musik: 'Music', Meldung: 'Messages' };
 
 const shared = { vars: new Set(game.vars.keys()), lists: new Set(game.lists.keys()), msgs: new Set() };
 const vars = (map) => Object.fromEntries([...map].map(([k, v]) => [varId(k), [k, v]]));
 const targets = [];
-const order = ['Spiel', 'Bike', 'Funken', 'Titel', 'Hilfe', 'Ziffern', 'Pfeile', 'Start', 'Menue', 'Ton', 'Musik', 'Meldung'];
+const order = ['Spiel', 'Tafeln', 'Bike', 'Funken', 'Titel', 'Hilfe', 'Kacheln', 'Namen', 'Ziffern', 'Knoepfe', 'Ton', 'Musik', 'Code', 'Meldung'];
 order.forEach((name, i) => {
-  const prog = name === 'Spiel' ? game : parse(FIGUREN[name]);
+  const prog = name === 'Spiel' ? game : parse(englisch(FIGUREN[name]));
   const { blocks, comments, locals } = toBlocks(prog, shared);
   targets.push({
-    isStage: false, name, variables: vars(name === 'Spiel' ? locals : [...prog.vars, ...locals]), lists: {}, broadcasts: {},
+    isStage: false, name: SPRITE[name], variables: vars(name === 'Spiel' ? locals : [...prog.vars, ...locals]), lists: {}, broadcasts: {},
     blocks, comments, currentCostume: name === 'Spiel' ? 4 : 0, costumes: costumes[name], sounds: sounds[name] || [],
-    volume: 100, layerOrder: i + 1, visible: name === 'Titel' || name === 'Hilfe', x: 0, y: name === 'Titel' ? 118 : name === 'Hilfe' ? -163 : 0,
+    volume: 100, layerOrder: i + 1, visible: name === 'Titel' || name === 'Hilfe', x: 0, y: name === 'Titel' ? 112 : name === 'Hilfe' ? -165 : 0,
     size: 100, direction: 90, draggable: false, rotationStyle: 'all around',
   });
 });
@@ -66,8 +79,8 @@ targets.unshift({
   broadcasts: Object.fromEntries([...shared.msgs].map((n) => [msgId(n), n])),
   blocks: {}, comments: {
     info: { blockId: null, x: 0, y: 0, width: 420, height: 260, minimized: false,
-      text: 'NEON STUNT\n\nHalten = Gas. In der Luft halten = Salto. Loslassen = landen.\n\nEigene Level: Liste "Level_Strecke" öffnen (Variablen, Haken setzen) und Buchstaben eintragen, z. B. HGZ|LUH. | ist ein Kontrollpunkt. "Level_Schwere" geht von 0 bis 1.\n\nFahrgefühl: Bei den Variablen Motor, Tempo_max, Schwerkraft, Drehtempo und Drehpause den Haken setzen und auf der Bühne per Rechtsklick einen Regler daraus machen.' } },
-  currentCostume: 0, costumes: m.stage.map((p, i) => png(['Neonstadt', 'Glutschlucht', 'Kristallhöhle', 'Orbit'][i], p)),
+      text: 'NEON STUNT\n\nHold = gas. Hold in the air = flip. Let go = land.\nFinish a level to unlock the next one. Collect diamonds and buy bikes and trails in the shop.\n\nScratch forgets everything when the page is reloaded. Click CODE on the home screen to save your progress.\n\nTry it yourself: tick the variables Motor, Top_speed, Gravity, Flip_speed and Flip_delay, then right-click them on the stage to turn them into sliders.' } },
+  currentCostume: 0, costumes: m.stage.map((p, i) => png(WORLD[i], p)),
   sounds: [], volume: 100, layerOrder: 0, tempo: 60, videoTransparency: 50, videoState: 'off', textToSpeechLanguage: null,
 });
 const project = { targets, monitors: [], extensions: ['pen'], meta: { semver: '3.0.0', vm: '16.1.0', agent: '' } };

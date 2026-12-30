@@ -64,19 +64,134 @@ function inPage() {
       }
     });
   };
-  const tap = ['Tippen für neuen Versuch', 74, 14, '#d9dcff', null];
   const P = '#ff2f92';
   const C = '#1fe5ff';
-  text('titel', 440, 100, [['NEON STUNT', 50, 68, '#ffffff', P, 'Racing']]);
-  text('hilfe', 460, 34, [['Halten: Gas  ·  In der Luft halten: Salto  ·  Loslassen: landen', 17, 14, '#d9dcff', null]]);
+  const G = '#12f04c';
+  const soft = '#d9dcff';
+  text('title', 440, 100, [['NEON STUNT', 50, 68, '#ffffff', P, 'Racing']]);
+  text('help', 460, 34, [['Hold: gas  ·  Hold in the air: flip  ·  Let go: land', 17, 14, soft, null]]);
   text('LEVEL', 100, 44, [['LEVEL', 23, 28, '#ffffff', C]]);
   for (let i = 0; i < 10; i++) text('z' + i, 34, 44, [[String(i), 23, 30, '#ffffff', C]]);
-  const msg = { 1: 'Auf dem Dach gelandet', 2: 'In die Säge geraten', 3: 'In die Stacheln geraten', 4: 'In die Tiefe gefallen', langsam: 'Zu langsam abgesprungen', schnell: 'Zu schnell abgesprungen' };
-  for (const [k, s] of Object.entries(msg)) text(k, 420, 96, [[s, 34, 28, '#ffffff', '#ff2014'], tap]);
-  text('geschafft', 420, 96, [['Geschafft!', 34, 44, '#ffffff', '#12f04c'], ['Tippen für das nächste Level', 78, 14, '#d9dcff', null]]);
-  text('alle', 420, 96, [['Alle Level geschafft!', 34, 34, '#ffffff', '#12f04c'], ['Tippen für das Menü', 78, 14, '#d9dcff', null]]);
-  text('perfekt', 160, 44, [['Perfekt!', 22, 24, '#ffffff', '#12f04c']]);
-  return out;
+  const box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  // Meldungen stehen auf einer dunklen Karte, damit man sie über der Strecke gut lesen kann
+  const card = (name, line, sub, color, size = 28) => {
+    text(name, 420, 104, [[line, 40, size, '#ffffff', color], [sub, 78, 14, soft, null]]);
+    const inner = out.text[name];
+    const top = cv(420, 104, (g) => {
+      box(g, 20, 4, 380, 96, 18);
+      g.fillStyle = 'rgba(9,6,28,.82)';
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = color;
+      g.stroke();
+    });
+    wait.push(Promise.all([load(top), load(inner)]).then(([u, v]) => { out.text[name] = cv(420, 104, (g) => { g.drawImage(u, 0, 0, 420, 104); g.drawImage(v, 0, 0, 420, 104); }); }));
+  };
+  const load = (p) => new Promise((ok) => { const m = new Image(); m.onload = () => ok(m); m.src = 'data:image/png;base64,' + p.png; });
+  const wait = [];
+  const again = 'Tap to try again';
+  const msg = { roof: 'Landed on the roof', saw: 'Hit a saw', spikes: 'Hit the spikes', fell: 'Fell off the track', slow: 'Too slow!', fast: 'Too fast!', early: 'Left the balance too early' };
+  for (const [k, s] of Object.entries(msg)) card(k, s, again, '#ff2014');
+  card('unlocked', 'Level complete!', '+10 diamonds  ·  Next level unlocked  ·  Tap to ride on', G, 34);
+  card('done', 'Level complete!', 'Tap for the next level', G, 34);
+  card('all done', 'All levels complete!', 'You did it! Tap for the menu', G, 32);
+  ['Perfect!', 'Flip!', 'Double flip!', 'Triple flip!'].forEach((s, i) => text('popup' + (i + 1), 220, 46, [[s, 23, 24 + i * 2, '#ffffff', i ? '#ffc21f' : G]]));
+  const BIKES = ['ARROW', 'HORNET', 'BLADE', 'STINGRAY', 'TANK', 'SCARAB', 'COMET', 'PHANTOM'];
+  const TRAILS = ['LIGHT BAND', 'DOUBLE BEAM', 'PEARLS', 'RAINBOW', 'LIGHTNING', 'AURORA'];
+  const LANDS = [['NEON CITY', C], ['EMBER CANYON', '#ffb32e'], ['CRYSTAL CAVE', '#ff6fd8'], ['ORBIT', '#b98cff']];
+  for (const s of [...BIKES, ...TRAILS]) text(s, 190, 34, [[s, 17, 20, '#ffffff', null]]);
+  for (const [s, c] of LANDS) text(s, 340, 50, [[s, 25, 32, '#ffffff', c, 'Racing']]);
+  // Knöpfe mit Schrift
+  const button = (name, w, h, s, size, color, dim) => {
+    out.text[name] = cv(w, h, (g) => {
+      box(g, 1, 1, w - 2, h - 2, h / 2);
+      g.fillStyle = color + '40';
+      g.fill();
+      box(g, 5, 5, w - 10, h - 10, h / 2 - 4);
+      const f = g.createLinearGradient(0, 5, 0, h - 5);
+      f.addColorStop(0, dim ? '#1c1840' : color);
+      f.addColorStop(1, '#120b30');
+      g.fillStyle = f;
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = dim ? '#6a6796' : '#ffffff';
+      g.stroke();
+      g.font = `${size}px Exo`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(5,4,20,.7)';
+      g.strokeText(s, w / 2, h / 2 + 1);
+      g.fillStyle = dim ? '#a5a3c9' : '#ffffff';
+      g.fillText(s, w / 2, h / 2 + 1);
+    });
+  };
+  button('PLAY', 160, 62, 'PLAY', 30, P);
+  button('LEVELS', 112, 46, 'LEVELS', 18, '#1f8fe5');
+  button('SHOP', 112, 46, 'SHOP', 18, '#8a4dff');
+  button('CODE', 64, 34, 'CODE', 13, '#1f8fe5');
+  button('BUY', 140, 44, 'BUY', 20, P);
+  button('USE', 140, 44, 'SELECT', 20, '#1f8fe5');
+  button('IN USE', 140, 44, 'SELECTED', 18, '#12a84c');
+  button('NO', 140, 44, 'TOO EXPENSIVE', 13, '#3b3763', true);
+  // Kacheln der Level-Übersicht: Farbe je Welt
+  const tile = (name, s, color) => {
+    out.text[name] = cv(50, 40, (g) => {
+      box(g, 2, 2, 46, 36, 9);
+      const f = g.createLinearGradient(0, 2, 0, 38);
+      f.addColorStop(0, '#2b2160');
+      f.addColorStop(1, '#0f0a2b');
+      g.fillStyle = f;
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = color;
+      g.stroke();
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#ffffff';
+      g.font = '18px Exo';
+      if (s) { g.fillText(s, 25, 21); return; }
+      g.fillStyle = '#8d8ab8';
+      box(g, 16, 18, 18, 13, 3);
+      g.fill();
+      g.strokeStyle = '#8d8ab8';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(25, 17, 5.5, Math.PI, 0);
+      g.stroke();
+    });
+  };
+  for (let i = 1; i <= 100; i++) tile('t' + i, String(i), LANDS[Math.floor((i - 1) / 25)][1]);
+  tile('t0', '', '#4a4676');
+  // Shop: zwei Tafeln; die Vorschau der Leuchtspur bleibt ein Fenster
+  out.text.panels = cv(480, 360, (g) => {
+    for (const [x, s, c] of [[12, 'BIKES', P], [248, 'TRAILS', C]]) {
+      box(g, x, 62, 220, 252, 18);
+      if (x > 100) g.roundRect(x + 38, 92, 144, 84, 10);
+      g.fillStyle = 'rgba(9,6,28,.8)';
+      g.fill('evenodd');
+      box(g, x, 62, 220, 252, 18);
+      g.lineWidth = 2.5;
+      g.strokeStyle = c;
+      g.stroke();
+      box(g, x + 38, 92, 144, 84, 10);
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(255,255,255,.25)';
+      g.stroke();
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '15px Exo';
+      g.fillStyle = c;
+      g.fillText(s, x + 110, 78);
+    }
+    g.font = '32px Racing';
+    g.fillStyle = '#ffffff';
+    g.shadowColor = '#8a4dff';
+    g.shadowBlur = 24;
+    g.fillText('SHOP', 240, 32);
+    g.fillText('SHOP', 240, 32);
+  });
+  return Promise.all(wait).then(() => out);
 }
 
 async function sounds() {
@@ -186,6 +301,9 @@ async function sounds() {
   await make(0.5, ({ tone }, d) => [0, 7].forEach((k, i) => tone(d, i * 0.08, 'triangle', hz(76 + k), 0.3, 0.3)));
   await make(0.9, ({ tone, hiss }, d) => { hiss(d, 0, 'lowpass', 5000, 0.8, 0.9, 120); tone(d, 0, 'sawtooth', 190, 0.6, 0.35, 30); });
   await make(0.9, ({ tone }, d) => [0, 4, 7, 12].forEach((k, i) => tone(d, i * 0.1, 'triangle', hz(69 + k), 0.5, 0.25)));
+  await make(0.35, ({ tone }, d) => [0, 5].forEach((k, i) => tone(d, i * 0.06, 'sine', hz(88 + k), 0.24, 0.35)));
+  await make(0.7, ({ tone }, d) => [0, 4, 7, 12, 16].forEach((k, i) => tone(d, i * 0.06, 'triangle', hz(76 + k), 0.35, 0.25)));
+  await make(0.25, ({ tone }, d) => { tone(d, 0, 'square', 150, 0.1, 0.2, 110); tone(d, 0.11, 'square', 120, 0.12, 0.2, 80); });
   return { music, fx };
 }
 
@@ -267,6 +385,7 @@ export function arrowSvg(dir, twice) {
   const one = (x) => `<polyline points="${x - 6 * dir},11 ${x + 6 * dir},22 ${x - 6 * dir},33" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
   return svg(48, 44, `<rect x="2" y="2" width="44" height="40" rx="10" fill="#120b30" stroke="#1fe5ff" stroke-width="3"/>${twice ? one(17) + one(31) : one(24)}`);
 }
-export const startSvg = () => svg(170, 56, `<rect x="3" y="3" width="164" height="50" rx="25" fill="#ff2f92" fill-opacity="0.35"/><rect x="8" y="8" width="154" height="40" rx="20" fill="#ff2f92" stroke="#ffffff" stroke-width="3"/><polygon points="74,16 74,40 97,28" fill="#ffffff"/>`);
-export const menuSvg = () => svg(40, 34, `<rect x="2" y="2" width="36" height="30" rx="8" fill="#120b30" fill-opacity="0.85" stroke="#1fe5ff" stroke-width="2"/><path d="M11 11H29M11 17H29M11 23H29" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>`);
+export const backSvg = () => svg(44, 36, '<rect x="2" y="2" width="40" height="32" rx="10" fill="#120b30" fill-opacity="0.9" stroke="#1fe5ff" stroke-width="2.5"/><path d="M20 10L12 18L20 26M12 18H32" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>');
+// Bei Größe 100 % ist der Diamant 15 breit
+export const gemSvg = () => svg(30, 28, `<defs><radialGradient id="g"><stop offset="0" stop-color="#ffc21f" stop-opacity="0.6"/><stop offset="1" stop-color="#ffc21f" stop-opacity="0"/></radialGradient></defs><ellipse cx="15" cy="14" rx="15" ry="14" fill="url(#g)"/><polygon points="9,6.5 21,6.5 25,12 15,24 5,12" fill="#ffc21f" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><polygon points="9,6.5 12,12 5,12" fill="#ffe9a3"/><polygon points="12,12 18,12 15,24" fill="#ffdb6b"/><polygon points="21,6.5 25,12 18,12" fill="#e59a00"/>`);
 export const soundSvg = (on) => svg(40, 34, `<rect x="2" y="2" width="36" height="30" rx="8" fill="#120b30" fill-opacity="0.85" stroke="#1fe5ff" stroke-width="2"/><polygon points="9,14 14,14 20,8 20,26 14,20 9,20" fill="#ffffff"/>${on ? '<path d="M24 12Q28 17 24 22M28 9Q34 17 28 25" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M25 13L32 21M32 13L25 21" stroke="#ff2014" stroke-width="3" stroke-linecap="round"/>'}`);
