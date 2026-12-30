@@ -168,9 +168,32 @@
         tone(sfx, t, 'triangle', hz(song.root + 36), 0.4, 0.2);
       } else hiss(sfx, t, 'lowpass', 500, 0.12, 0.5);
     }),
-    crash: () => play((t) => {
-      hiss(sfx, t, 'lowpass', 5000, 0.8, 0.9, 120);
+    // Jede Explosion aus bikes.js legt ihren eigenen Klang über den Aufprall.
+    crash: (kind) => play((t) => {
+      hiss(sfx, t, 'lowpass', 5000, 0.8, kind ? 0.6 : 0.9, 120);
       tone(sfx, t, 'sawtooth', 190, 0.6, 0.35, 30);
+      if (kind === 'pop') [0, 4, 7, 12].forEach((k, i) => tone(sfx, t + i * 0.06, 'triangle', hz(76 + k), 0.2, 0.25));
+      else if (kind === 'boom') {
+        tone(sfx, t, 'sine', 90, 1.1, 1, 26);
+        hiss(sfx, t + 0.05, 'lowpass', 900, 1.5, 0.8, 60);
+      } else if (kind === 'chip') [0, 1, 2, 3, 4, 5].forEach((k) => tone(sfx, t + k * 0.06, 'square', 900 - k * 130, 0.07, 0.16, 300 - k * 30));
+      else if (kind === 'glass') [0, 1, 2, 3, 4, 5, 6].forEach((k) => tone(sfx, t + k * 0.045, 'sine', 2100 + ((k * 677) % 1900), 0.3, 0.13));
+      else if (kind === 'rocket') [0, 1, 2, 3, 4].forEach((k) => {
+        if (k) tone(sfx, t + k * 0.24, 'sine', 500, 0.2, 0.08, 1500);
+        hiss(sfx, t + k * 0.24 + (k ? 0.2 : 0), 'bandpass', 2400, 0.35, 0.6, 400);
+      });
+      else if (kind === 'zap') [0, 0.14, 0.24, 0.42, 0.55].forEach((d) => {
+        hiss(sfx, t + d, 'highpass', 3000, 0.1, 0.55);
+        tone(sfx, t + d, 'sawtooth', 1400, 0.1, 0.14, 90);
+      });
+      else if (kind === 'hole') {
+        tone(sfx, t, 'sine', 320, 1.3, 0.5, 32);
+        hiss(sfx, t + 1.3, 'lowpass', 3000, 0.8, 1, 90);
+        tone(sfx, t + 1.3, 'sine', 100, 0.8, 1, 28);
+      } else if (kind === 'nova') {
+        tone(sfx, t, 'sine', 70, 1.8, 0.9, 30);
+        [0, 7, 12, 16, 19, 24].forEach((k, i) => tone(sfx, t + 0.2 + i * 0.07, 'triangle', hz(57 + k), 1.2, 0.16));
+      }
     }),
     boost: () => play((t) => {
       hiss(sfx, t, 'bandpass', 400, 0.7, 0.6, 5000);

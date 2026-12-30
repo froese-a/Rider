@@ -2,7 +2,7 @@
 (() => {
   const { Sim, DT, WB, CG, TAU, clamp } = globalThis.RiderSim;
   const { WORLDS, backdrop, scenery, alpha, canvas: makeCanvas } = globalThis.RiderArt;
-  const { BIKES, TRAILS, paint, trail: paintTrail } = globalThis.RiderBikes;
+  const { BIKES, TRAILS, BLASTS, BLAST_TIME, paint, trail: paintTrail, blast: paintBlast } = globalThis.RiderBikes;
   const LEVELS = globalThis.RiderLevels;
   const audio = globalThis.RiderAudio;
   const $ = (id) => document.getElementById(id);
@@ -61,7 +61,7 @@
   let prog = load('levels', {}); // { Levelnummer ab 0: bester Fortschritt in Prozent, 100 = geschafft }
   let best = load('best', 0);
   let hintStep = load('hints', 0);
-  const NEW_GARAGE = { gems: 0, points: 0, bikes: [0], trails: [0], bike: 0, trail: 0 };
+  const NEW_GARAGE = { gems: 0, points: 0, bikes: [0], trails: [0], blasts: [0], bike: 0, trail: 0, blast: 0 };
   let garage = { ...NEW_GARAGE, ...load('garage', {}) };
   const RATE = 25; // so viele Punkte kostet ein Diamant
   const LEVEL_GEMS = 10; // Diamanten für jedes erstmals geschaffte Level
@@ -83,6 +83,8 @@
   let acc = 0;
   let prev = {};
   let parts = [];
+  let glint = 9; // Sekunden seit der letzten perfekten Landung, Licht an den Reifen
+  let bang = null; // gekaufte Explosion nach dem Sturz
   let floats = [];
   let trail = [];
   let rings = [];
@@ -145,6 +147,8 @@
     bankedScore = sim.score;
     round = { gems: 0, points: 0 };
     parts = [];
+    bang = null;
+    glint = 9;
     floats = [];
     trail = [];
     rings = [];
@@ -311,7 +315,10 @@
       if (e.perfect) {
         wave = { x: b.x, t: 0 };
         rings.push({ x: b.x, y: b.y, t: 0, r: 5, color: pal.a });
-        burst(b.x, b.y, 34, 13, pal.a, { dir: Math.PI / 2, arc: 2.8, vx: b.vx * 0.4 });
+        glint = 0;
+        for (const side of [-0.7, 0.7]) {
+          burst(b.x + Math.cos(b.a) * side, b.y + Math.sin(b.a) * side, 20, 11, side < 0 ? pal.a : pal.b, { dir: b.a + Math.PI / 2, arc: 2.6, vx: b.vx * 0.4 });
+        }
         shake = Math.max(shake, opts.calm ? 0 : 0.22);
       } else burst(b.x, b.y, 10, 7, pal.b, { dir: Math.PI / 2, arc: 2.6, vx: b.vx * 0.3 });
       audio.land(e.perfect);
@@ -344,10 +351,11 @@
         shake = 0.75;
         flash = 1;
       }
-      burst(b.cx, b.cy, 70, 19, pal.b, { vx: b.vx * 0.3, life: 0.9, len: 0.06 });
+      if (garage.blast) bang = { x: b.cx, y: b.cy, t: 0, seed: Math.floor(Math.random() * 90) + 1, wind: clamp(b.vx, -10, 20) };
+      else burst(b.cx, b.cy, 70, 19, pal.b, { vx: b.vx * 0.3, life: 0.9, len: 0.06 });
       burst(b.cx, b.cy, 26, 10, pal.a, { shard: true, vx: b.vx * 0.4, life: 1.6 });
       rings.push({ x: b.cx, y: b.cy, t: 0, r: 8, color: '#ffffff' });
-      audio.crash();
+      audio.crash(BLASTS[garage.blast]?.sound);
       audio.set({ muffled: true });
       let note = '';
       if (sel.mode === 'endless') {
@@ -468,6 +476,8 @@
       p.life -= dt;
     }
     parts = parts.filter((p) => p.life > 0);
+    glint += dt;
+    if (bang && (bang.t += dt) > BLAST_TIME) bang = null;
     for (const f of floats) f.t += dt;
     floats = floats.filter((f) => f.t < 1.4);
     for (const r of rings) r.t += dt;
@@ -1217,6 +1227,43 @@
     paint(g, garage.bike, wheel, squash);
     g.restore();
   }
+  // Perfekt gelandet: An jedem Reifen blitzt ein Stern auf, mit Lichtsäule und Ring.
+  function drawGlint(x, y, a) {
+    const k = glint / 0.75;
+    if (k >= 1) return;
+    const grow = 1 - (1 - k) ** 3;
+    e2.save();
+    e2.translate(X(x), Y(y));
+    e2.scale(S, -S);
+    e2.rotate(a);
+    if (opts.calm) e2.globalAlpha = 0.45;
+    for (const [side, color] of [[-0.7, pal.a], [0.7, pal.b]]) {
+      e2.save();
+      e2.translate(side, 0.37);
+      const f = e2.createLinearGradient(0, 0, 0, 5 * grow + 0.1);
+      f.addColorStop(0, alpha(color, 0.8 * (1 - k)));
+      f.addColorStop(1, alpha(color, 0));
+      e2.fillStyle = f;
+      const w = 0.36 * (1 - k);
+      e2.fillRect(-w, 0, w * 2, 5 * grow);
+      e2.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const d = i % 2 ? 0.28 : i % 4 ? 1.2 : 2;
+        const q = (i / 16) * TAU + k * 1.2;
+        e2[i ? 'lineTo' : 'moveTo'](Math.cos(q) * d * (1 - k * k), Math.sin(q) * d * (1 - k * k));
+      }
+      e2.closePath();
+      e2.fillStyle = alpha(color, 0.9 * (1 - k));
+      e2.fill();
+      e2.beginPath();
+      e2.arc(0, 0, 0.4 + grow * 1.5, 0, TAU);
+      e2.strokeStyle = alpha('#ffffff', 1 - k);
+      e2.lineWidth = 0.14 * (1 - k);
+      e2.stroke();
+      e2.restore();
+    }
+    e2.restore();
+  }
   function drawGems(left, right) {
     for (let i = Math.max(0, sim.gemLow - 6); i < sim.gems.length; i++) {
       const q = sim.gems[i];
@@ -1320,7 +1367,10 @@
     const t = clamp(u, 0, 1);
     const m = (k) => prev[k] + (b[k] - prev[k]) * t;
     const pose = [m('x'), m('y'), Math.abs(b.a - prev.a) > 1 ? b.a : m('a')];
-    if (!sim.dead) drawBike(e2, ...pose);
+    if (!sim.dead) {
+      drawGlint(...pose);
+      drawBike(e2, ...pose);
+    }
     for (const p of parts) {
       e2.strokeStyle = p.color;
       e2.globalAlpha = clamp((p.life / p.max) * 1.6, 0, 1);
@@ -1333,6 +1383,13 @@
       e2.stroke();
     }
     e2.globalAlpha = 1;
+    if (bang) {
+      e2.save();
+      e2.translate(X(bang.x), Y(bang.y));
+      e2.scale(S, -S);
+      paintBlast(e2, garage.blast, bang.t, pal.a, pal.b, bang.seed, lite || opts.calm, bang.wind);
+      e2.restore();
+    }
     for (const r of rings) {
       if (r.t < 0) continue;
       const k = r.t / 0.6;
@@ -1425,7 +1482,7 @@
     }
     prog = {};
     best = hintStep = 0;
-    garage = { ...NEW_GARAGE, bikes: [0], trails: [0] };
+    garage = { ...NEW_GARAGE, bikes: [0], trails: [0], blasts: [0] };
     for (const [k, v] of [['levels', prog], ['best', 0], ['hints', 0], ['garage', garage], ['opts', opts]]) save(k, v);
     sel = { mode: 'level', i: 0 };
     $('dSettings').close();
@@ -1447,8 +1504,9 @@
   // ---- Garage ----
   let tab = 'bikes';
   let pick = 0;
-  const goods = () => (tab === 'bikes' ? BIKES : TRAILS);
-  const active = () => (tab === 'bikes' ? 'bike' : 'trail');
+  let shownAt = 0; // Beginn der Vorschau einer Explosion
+  const goods = () => ({ bikes: BIKES, trails: TRAILS, blasts: BLASTS })[tab];
+  const active = () => tab.slice(0, -1);
   function stage(c, bike, tr, big) {
     const r = Math.min(2, devicePixelRatio || 1);
     const w = c.clientWidth;
@@ -1458,6 +1516,10 @@
     c.height = h * r;
     const g = c.getContext('2d');
     g.scale(r, r);
+    if (tab === 'blasts') {
+      stageBlast(g, w, h, bike, tr, big);
+      return;
+    }
     const s = big ? Math.min(w / 5.4, h / 2.1) : tab === 'bikes' ? w / 3.3 : w / 4.6;
     const x = big ? w * 0.56 : tab === 'bikes' ? w / 2 : w * 0.68;
     const y = big ? h * 0.8 : h * (tab === 'bikes' ? 0.8 : 0.72);
@@ -1478,13 +1540,28 @@
     if (big && !lite) g.shadowBlur = 18 * r;
     paint(g, bike, big ? -clock * 9 : 0.3, 0);
   }
+  // Vorschau: Das Motorrad rollt an, dann knallt es, immer wieder von vorn.
+  function stageBlast(g, w, h, bike, i, big) {
+    const s = big ? h / 8.5 : h / 9;
+    const t = big ? ((clock - shownAt) % (BLAST_TIME + 0.9)) - 0.5 : [0.35, 0.5, 0.45, 0.5, 0.5, 0.2, 0.3, 0.8, 0.4][i];
+    if (big) {
+      g.fillStyle = WORLDS[0].a;
+      g.fillRect(0, h * 0.8, w, 3);
+    }
+    g.translate(w / 2, h * (big ? 0.62 : 0.55));
+    g.scale(s, -s);
+    if (big && t < 0) {
+      g.translate(t * 14, -h * 0.18 / s);
+      paint(g, bike, -clock * 9, 0);
+    } else paintBlast(g, i, t, WORLDS[0].a, WORLDS[0].b, 7, lite || opts.calm, 0);
+  }
   function showGarage() {
     const own = garage[tab];
     const item = goods()[pick];
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     $('shop').innerHTML = goods().map((q, i) => `<button type="button" data-i="${i}" aria-pressed="${i === pick}"><canvas></canvas><span>${q.name}</span><small>` +
       (garage[active()] === i ? 'Aktiv' : own.includes(i) ? 'Gekauft' : GEM + num(q.price)) + '</small></button>').join('');
-    document.querySelectorAll('#shop canvas').forEach((c, i) => stage(c, tab === 'bikes' ? i : garage.bike, tab === 'trails' ? i : 0, false));
+    document.querySelectorAll('#shop canvas').forEach((c, i) => stage(c, tab === 'bikes' ? i : garage.bike, tab === 'bikes' ? 0 : i, false));
     const buy = $('buy');
     const have = own.includes(pick);
     buy.disabled = have ? garage[active()] === pick : garage.gems < item.price;
@@ -1494,7 +1571,7 @@
   }
   function spin() {
     if (!$('dGarage').open) return;
-    stage($('show'), tab === 'bikes' ? pick : garage.bike, tab === 'trails' ? pick : garage.trail, true);
+    stage($('show'), tab === 'bikes' ? pick : garage.bike, tab === 'bikes' ? garage.trail : pick, true);
     requestAnimationFrame(spin);
   }
   for (const b of [...document.querySelectorAll('.garage'), $('toGarage')]) {
@@ -1509,6 +1586,7 @@
   for (const b of document.querySelectorAll('[data-tab]')) {
     b.addEventListener('click', () => {
       tab = b.dataset.tab;
+      shownAt = clock;
       pick = garage[active()];
       showGarage();
     });
@@ -1517,7 +1595,9 @@
     const b = e.target.closest('button');
     if (!b) return;
     pick = +b.dataset.i;
+    shownAt = clock;
     showGarage();
+    $('dGarage').scrollTo({ top: 0, behavior: 'smooth' }); // Vorschau und Kaufknopf zeigen
   });
   $('buy').addEventListener('click', () => {
     audio.unlock();

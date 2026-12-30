@@ -1,7 +1,7 @@
 # Neon-Stunt-Arcade
 
 Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 100 Level
-in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
+in vier Welten, ein Endlosmodus und eine Garage mit Bikes, Leuchtspuren und Explosionen. Läuft im Browser, ohne Build-Schritt und ohne
 Abhängigkeiten: `index.html` öffnen.
 
 ## Steuerung
@@ -20,7 +20,7 @@ Abhängigkeiten: `index.html` öffnen.
 | `src/drehteile.js` | 150 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen, Balkenwaagen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
 | `src/abschnitte.js` | 966 weitere Abschnitte in Kurzschreibweise, geschrieben von `test/auswahl.mjs` |
 | `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
-| `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
+| `src/bikes.js` | Bikes, Leuchtspuren und Explosionen samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
@@ -86,4 +86,4 @@ Rot sind Sägen und Stacheln: Berühren heißt Sturz.
 
 Punkte aus jeder Fahrt sammeln sich auf einem Konto. Im Shop kosten 25 Punkte einen Diamanten (`RATE` in
 `src/game.js`). Dazu kommen Diamanten auf der Strecke und 10 für jedes erstmals geschaffte Level.
-Die Preise der Bikes und Leuchtspuren stehen in `src/bikes.js`.
+Die Preise der Bikes, Leuchtspuren und Explosionen stehen in `src/bikes.js`.
