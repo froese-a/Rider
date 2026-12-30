@@ -909,7 +909,7 @@
       arc({ min: 21, cap: 21.5 }).bend(R, -Q, -a).cut();
       const b = meet(p, -a, 21.3, 15, 0.26, 2, 0.16);
       arc({ min: 20.5, cap: 21 }).bend(R, b, 1.1).cut();
-      p.arc(1.9, 19, 15, 4);
+      p.arc(1.7, 20.8, 15, 4);
       if (d > 0.3) p.cross(13, 1.96, 20.8, 15, 0.9 + d * 0.7, (r() < 0.5 ? -1 : 1) * (3.4 + d * 0.4), 5, 1.4 + d * 0.4);
       const h = meet(p, 1.1, 20.8, 15, 2.2, 4.6, 0.18);
       arc().curve(5.6, (t) => [5.6 * Math.cos(h) * t, 5.6 * Math.sin(h) * t]).bend(12, h, 0).flat(4).cut();
@@ -1491,11 +1491,13 @@
 
     collect() {
       const b = this.b;
-      while (this.gems[this.gemLow] && this.gems[this.gemLow].x < b.cx - 8) this.gemLow++;
+      // Weit zurückschauen: Im Looping fährt man wieder nach links, an Steinen vorbei,
+      // die schon hinter einem lagen.
+      while (this.gems[this.gemLow] && this.gems[this.gemLow].x < b.cx - 40) this.gemLow++;
       for (let i = this.gemLow; i < this.gems.length; i++) {
         const q = this.gems[i];
         if (q.x > b.cx + 3) break;
-        if (q.got || (q.x - b.cx) ** 2 + (q.y - b.cy) ** 2 > 2.6) continue;
+        if (q.got || (q.x - b.cx) ** 2 + (q.y - b.cy) ** 2 > 3.2) continue;
         q.got = true;
         this.gemsGot++;
         this.emit('gem', { x: q.x, y: q.y });
