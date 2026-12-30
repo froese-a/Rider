@@ -392,12 +392,13 @@
   };
   // Looping mit gebogener Weiche: Das grüne Bodenstück gleitet auf dem Kreis zurück.
   // Hinein in Richtung a, hinaus in Richtung b, w = Länge des Stücks als Winkel.
-  function gateArc(p, R, a, b, w, look, min) {
+  // Abgesprungen wird direkt vom Ende des grünen Stücks, exit = Tempo dabei.
+  function gateArc(p, R, a, b, w, look, min, exit) {
     const mv = { type: 'gate', turn: b - w - a, cx: p.x - R * Math.sin(a), cy: p.y + R * Math.cos(a) };
     p.set({ slab: true, arc: true, open: true, look, min, mv }).bend(R, a, a + w).cut();
     p.set({ slab: true, arc: true, open: true, min }).bend(R, a + w, TAU + b - w).loopFrom(0);
     inner(p, [0.25, 0.42, 0.6]);
-    p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min }).bend(R, b - w, b).cut();
+    p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min, ...exit }).bend(R, b - w, b).cut();
   }
 
   // Auffahrten. Jede endet an einer Kante und liefert [Richtung, Tempo].
@@ -964,9 +965,7 @@
       p.move(20 * Math.cos(0.45) * t - 5, 20 * Math.sin(0.45) * t - (q.gravity * t * t) / 2 + 0.9);
       p.set({ slab: true, arc: true, open: true, min: 16 });
       line(p, 17, -0.26).cut();
-      gateArc(p, R, -0.26, out, 2.1, r() < 0.5 ? 'zahn' : '', hold(d));
-      p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
-      line(p, 2.5, out).cut();
+      gateArc(p, R, -0.26, out, 2.1, r() < 0.5 ? 'zahn' : '', hold(d), { min: 16 - d * 2.5, cap: 17 + d * 2 });
       guard(p, r, d, out, 16.7, q.gravity, 9);
       landing(p, out, 16.7, q.gravity);
     },
@@ -980,9 +979,7 @@
       p.set({ slab: true, arc: true, open: true, min: 15 }).bend(16, b, a);
       line(p, 5.5, a).cut(); // Abstand, damit sich die Loopings nicht überschneiden
       const out = 0.26 + r() * 0.12;
-      gateArc(p, 7.2 + r() * 0.8, a, out, 2.1, look, hold(d));
-      p.set({ slab: true, arc: true, open: true, min: 16 - d * 2.5, cap: 17 + d * 2 });
-      line(p, 2.5, out).cut();
+      gateArc(p, 7.2 + r() * 0.8, a, out, 2.1, look, hold(d), { min: 16 - d * 2.5, cap: 17 + d * 2 });
       guard(p, r, d, out, 16.7, q.gravity, 9);
       landing(p, out, 16.7, q.gravity);
     },
