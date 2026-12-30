@@ -1,6 +1,6 @@
 // Bikes und Leuchtspuren. Alles ist reine Optik, das Fahrverhalten bleibt gleich.
 // Koordinaten: Fahrtrichtung rechts, y nach oben, Räder bei x = ±0.7.
-{
+(() => {
   const TAU = Math.PI * 2;
   const BIKES = [
     { name: 'Pfeil', price: 0, color: '#ff2f92', rim: 'ring',
@@ -174,4 +174,4 @@
     g.globalAlpha = 1;
   }
   globalThis.RiderBikes = { BIKES, TRAILS, paint, trail };
-}
+})();

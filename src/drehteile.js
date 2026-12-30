@@ -8,7 +8,7 @@
 //   Aussehen: siehe LOOKS in game.js, "-" = schlicht
 //   Radius:   0 = üblich
 //   Sturz:    wie steil es zur Landung hinabgeht, in Grad (sonst 45)
-{
+(() => {
   const RIDES = [
     // Einfach: ein Drehteil, ein Bogen
     ['rampe', 16.5, 'schale 48 zahn', 'bogen 48 -'],
@@ -194,4 +194,4 @@ waage:kmg 17 treppe`;
   const first = RIDES.map((r) => ({ from: r[0], v: r[1], parts: r.slice(2).map(read) }));
   globalThis.RiderRides = [...first, ...mixed].map((r, i) => ({ ...r, key: KEYS[i] || String.fromCodePoint(0x4e00 + i) }));
   globalThis.RiderRides.read = line;
-}
+})();

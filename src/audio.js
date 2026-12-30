@@ -1,5 +1,5 @@
 // Musik und Klänge, komplett erzeugt. Je höher der Multiplikator, desto mehr Spuren.
-{
+(() => {
   const SONGS = [
     { bpm: 122, root: 45, chords: [0, -4, 3, -2], scale: [0, 3, 7, 10, 12, 15], arp: 'square' },
     { bpm: 128, root: 40, chords: [0, 0, 3, 5], scale: [0, 3, 5, 7, 12, 10], arp: 'sawtooth' },
@@ -182,4 +182,4 @@
     crack: () => play((t) => hiss(sfx, t, 'highpass', 2500, 0.15, 0.2)),
     star: (n) => play((t) => [0, 4, 7].forEach((k, i) => tone(sfx, t + i * 0.07, 'triangle', hz(69 + n * 5 + k), 0.4, 0.25))),
   };
-}
+})();

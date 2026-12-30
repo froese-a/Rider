@@ -1,7 +1,7 @@
 // Spiellogik ohne Darstellung: Strecke, Fahrphysik, Punkte.
 // Läuft im Browser (globalThis.RiderSim) und in Node (test/bot.mjs).
 // Einheiten: Radstand = 1.4, y zeigt nach oben, Winkel im Bogenmaß.
-{
+(() => {
   const TAU = Math.PI * 2;
   const DEG = Math.PI / 180;
   const DT = 1 / 120;
@@ -2034,4 +2034,4 @@
   };
 
   globalThis.RiderSim = { setRide, Sim, DEFAULTS, TYPES, DT, WB, CG, HEAD, TAU, wrap, clamp };
-}
+})();
