@@ -82,6 +82,9 @@
   let trail = [];
   let rings = [];
   let streaks = [];
+  let scroll = 0; // Weg des Hintergrunds und sein Tempo
+  let scrollV = 0;
+  let lastX = 0;
   let wave = null;
   let shake = 0;
   let flash = 0;
@@ -143,6 +146,7 @@
     wave = null;
     acc = flash = shake = boosting = 0;
     keep();
+    lastX = sim.b.cx;
     cam.x = sim.b.x + 3;
     cam.y = sim.b.y + 1.5;
     cam.w = 12;
@@ -486,6 +490,14 @@
     }
     for (const s of streaks) s.x -= s.v * dt;
     streaks = streaks.filter((s) => s.x + s.l > 0);
+    // Hintergrund: zieht nur mit der Fahrt nach rechts weiter, nie durch Kamera, Zoom oder
+    // im Looping. Zurück geht es nur, wenn das Motorrad wirklich rückwärts rollt.
+    const go = !sim.dead && real > 0 ? (b.cx - lastX) / real : 0;
+    lastX = b.cx;
+    const back = b.ground && b.v < 0;
+    scrollV += (clamp(go, back ? -12 : 0, back ? 0 : 30) - scrollV) * (1 - Math.exp(-4 * real));
+    if (!back && scrollV < 0) scrollV = 0;
+    scroll += scrollV * real;
     // Kamera: weiter weg bei Tempo und Höhe, Blick nach vorn.
     const f = sim.below(b.cx, b.cy);
     const high = f && !b.ground ? clamp(b.cy - CG - f.y, 0, 12) : 0;
@@ -1131,9 +1143,9 @@
     ox = cam.x + (Math.random() - 0.5) * j;
     oy = cam.y + (Math.random() - 0.5) * j;
     if (fade) {
-      backdrop(M, fade.from, W, H, cam.x * still, cam.y * still, 1);
-      backdrop(M, world, W, H, cam.x * still, cam.y * still, fade.t);
-    } else backdrop(M, world, W, H, cam.x * still, cam.y * still, 1);
+      backdrop(M, fade.from, W, H, scroll * still, cam.y * still, 1);
+      backdrop(M, world, W, H, scroll * still, cam.y * still, fade.t);
+    } else backdrop(M, world, W, H, scroll * still, cam.y * still, 1);
 
     const left = ox - W / S / 2 - 6;
     const right = ox + W / S / 2 + 6;
