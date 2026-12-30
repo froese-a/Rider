@@ -95,7 +95,8 @@
       this.gems = [];
       this.saws = [];
       this.spikes = [];
-      this.paths = [];
+      this.zones = []; // Schwebefelder: { x0, x1, g, y }
+      this.hunts = []; // Verfolgersägen
       this.cur = null;
       this.extra = {};
       this.moved = 0;
@@ -156,13 +157,6 @@
     cross(dx, slope, v, g, rad, off, amp, w) {
       const y = flight(dx, slope, v, g);
       this.saws.push({ x: this.x + dx, y: this.y + y + off, r: rad, amp, w, ph: 0 });
-      return this;
-    }
-    // Flugbahn mit dem richtigen Tempo v, wird als gepunktete Linie gezeigt
-    path(slope, v, g, dx) {
-      const line = [];
-      for (let x = 0; x <= dx; x += 0.8) line.push({ x: this.x + x, y: this.y + flight(x, slope, v, g) });
-      this.paths.push(line);
       return this;
     }
     // Stachelleiste ab (dx, dy) um (lx, ly), die Spitzen zeigen nach (nx, ny)
@@ -251,7 +245,7 @@
           const e = Math.cos(m.turn);
           const f = Math.sin(m.turn);
           for (const q of p) {
-            const x = c.px + (q.x - c.px) * e - (q.y - c.py) * f;
+            const x = c.px + (q.x - c.px) * e - (q.y - c.py) * f + (m.tx || 0);
             c.x0 = Math.min(c.x0, x);
             c.x1 = Math.max(c.x1, x);
           }
@@ -297,6 +291,14 @@
   // segs: [Länge, Richtungsänderung]. turn: Anteil, den das Drehen übernimmt.
   // hub: Drehpunkt, entweder Mittelpunkt von Stück i ('c1') oder Anteil an der Länge.
   const SHAPES = {
+    // Trampolin, Kanone, Aufzug, Pendelarm, brechender Bogen
+    tramp: () => ({ segs: [[4.5, 0], [4.5, 0]], bounce: true }),
+    kanone: (T, R) => ({ segs: [[4, 0], [(R || 9) * T, T], [5, 0]], shot: 25 }),
+    aufzug: (T, R) => ({ turn: 0, hub: 0.5, tx: 2, ty: R || 7, segs: [[13, -0.0001], [8 * T, T]] }),
+    fallbrett: (T, R) => ({ turn: 0, hub: 0.5, tx: 2, ty: -(R || 8), segs: [[13, -0.0001], [8 * T, T]] }),
+    pendel: (T, R) => ({ turn: T, hub: 0.5, arm: R || 11, segs: [[21, 0]] }),
+    bruchbogen: (T, R) => ({ plates: true, segs: [[3.5, 0], [(R || 17) * T, T]] }),
+    abhang: (T, R) => ({ block: true, segs: [[4, 0], [(R || 15) * T, T], [20, 0]] }),
     // feste Bögen
     bogen: (T, R) => ({ segs: [[3.5, 0], [(R || 9) * T, T]] }),
     mulde: (T, R) => ({ segs: [[3, 0], [(R || 14) * T, T]] }),
@@ -346,20 +348,47 @@
 
   // Looping mit gerader Weiche: Der grüne Balken führt in Richtung a hinein, dreht
   // sich um seine Mitte und führt in Richtung b (nach unten) wieder hinaus.
-  function gateBar(p, R, a, b, look, min) {
-    const tan = R / Math.tan((Math.PI - a + b) / 2); // Mitte des Balkens bis zum Kreis
-    const stub = 1.6;
-    const half = tan - stub;
+  // shape: Umriss als [Länge, Drehung], zusammen TAU + b - a.
+  function gateBar(p, shape, a, b, look, min, mag = 0) {
+    const segs = Array.isArray(shape) ? shape : [[shape * (TAU + b - a), TAU + b - a]];
+    // Wo endet der Umriss? Daraus folgt, wie weit er vom Drehpunkt weg liegt.
+    let h = a;
+    let dx = 0;
+    let dy = 0;
+    for (const [len, turn] of segs) {
+      for (let k = 0; k < 40; k++) {
+        dx += (Math.cos(h + (turn * (k + 0.5)) / 40) * len) / 40;
+        dy += (Math.sin(h + (turn * (k + 0.5)) / 40) * len) / 40;
+      }
+      h += turn;
+    }
+    const det = Math.cos(a) * Math.sin(b) - Math.cos(b) * Math.sin(a);
+    const l1 = (-dx * Math.sin(b) + dy * Math.cos(b)) / det;
+    const l2 = (-dy * Math.cos(a) + dx * Math.sin(a)) / det;
+    const half = Math.min(l1, l2, 7) - 1.6;
     const mv = { type: 'gate', turn: b - a, cx: p.x + half * Math.cos(a), cy: p.y + half * Math.sin(a) };
     p.set({ slab: true, arc: true, open: true, look, min, mv });
     line(p, 2 * half, a).cut();
-    p.set({ slab: true, arc: true, open: true, min });
-    line(p, stub, a).bend(R, a, TAU + b);
-    line(p, stub, b).loopFrom(0);
+    p.set({ slab: true, arc: true, open: true, min, mag });
+    line(p, l1 - half, a);
+    h = a;
+    for (const [len, turn] of segs) {
+      if (turn) p.bend(len / turn, h, h + turn);
+      else line(p, len, h);
+      h += turn;
+    }
+    line(p, l2 - half, b).loopFrom(0);
     inner(p, [0.3, 0.45, 0.6]);
     p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min });
     line(p, 2 * half, b).cut();
   }
+  // Umrisse für Loopings, T = gesamte Drehung, a = Richtung am Anfang
+  const LOOPS = {
+    oval: (T, a) => [[5 * (Math.PI - a), Math.PI - a], [9, 0], [5 * (T - Math.PI + a), T - Math.PI + a]],
+    dreieck: (T) => [[3.8 * (T / 3), T / 3], [7, 0], [3.8 * (T / 3), T / 3], [7, 0], [3.8 * (T / 3), T / 3]],
+    tropfen: (T) => [[11 * 0.4, 0.4], [5.5 * (T - 0.8), T - 0.8], [11 * 0.4, 0.4]],
+    wabe: (T) => Array.from({ length: 9 }, (_, i) => (i % 2 ? [3.4, 0] : [3.6 * (T / 5), T / 5])),
+  };
   // Looping mit gebogener Weiche: Das grüne Bodenstück gleitet auf dem Kreis zurück.
   // Hinein in Richtung a, hinaus in Richtung b, w = Länge des Stücks als Winkel.
   function gateArc(p, R, a, b, w, look, min) {
@@ -370,53 +399,110 @@
     p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min }).bend(R, b - w, b).cut();
   }
 
-  // Baut eine Kette aus Drehteilen und Bögen. Jedes Teil liegt genau dort, wo das
-  // Motorrad nach dem vorigen ankommt; mehr Schwierigkeit lässt mehr Tempo zu,
-  // dann muss man das Gas selbst dosieren.
+  // Auffahrten. Jede endet an einer Kante und liefert [Richtung, Tempo].
+  const ways = {
+    rampe: (p, o) => (p.flat(10).cut().set(o).flat(10).bend(9, 0, 0.85).cut(), [0.85]),
+    steil: (p, o) => (p.flat(10).cut().set(o).flat(10).bend(9, 0, 1.05).cut(), [1.05]),
+    flach: (p, o) => (p.flat(10).cut().set(o).flat(10).bend(9, 0, 0.5).cut(), [0.5]),
+    kante: (p, o) => (p.flat(10).cut().set(o).flat(10).cut(), [0]),
+    turbo: (p) => (p.flat(14).cut().set({ boost: 25 }).flat(6).bend(15, 0, 0.6).cut(), [0.6, 25]),
+    looping(p, o, d, r, spec) {
+      const a = 1.2;
+      const b = -0.38;
+      p.flat(14).cut().set({ boost: 21, min: 16 }).flat(3).bend(8, 0, a).cut();
+      gateBar(p, LOOPS[spec.shape](TAU + b - a, a), a, b, spec.look, 15, 30);
+      p.set({ ...o, slab: true, arc: true, open: true }).bend(9, b, 0.7).cut();
+      return [0.7];
+    },
+    jagd(p, o, d, r) {
+      // Hügelstraße mit einer großen Säge im Nacken: wer trödelt, wird eingeholt.
+      p.flat(16);
+      for (let i = 0; i < 3; i++) p.hill(20 + r() * 6, 1 + r() * 0.8).flat(3);
+      const rad = 2.3;
+      const pts = p.cur.pts.map((q) => ({ x: q.x, y: q.y + rad }));
+      p.hunts.push({ from: p.cur.pts[0].x + 11, pts: pts.slice(8), r: rad, v: 15.2 + d * 1.6 });
+      p.cut();
+      return ways.rampe(p, o);
+    },
+    hoehle(p, o, d) {
+      // Buckel unter einer Stacheldecke: zu schnell heißt abheben.
+      p.view = 60;
+      p.flat(22).cut().set({ cap: 20 });
+      const n = 3 + Math.round(d);
+      p.wall(5, 1.9 + CG + 1.05 + 1.35 - Math.min(0.4, d * 0.55), n * 14 - 4, 0, 0, -1);
+      for (let i = 0; i < n; i++) p.hill(14, 1.9);
+      p.cut();
+      return ways.rampe(p, o);
+    },
+    wellen(p, o, d, r) {
+      p.flat(8);
+      for (let i = 0; i < 4; i++) p.hill(13 + r() * 4, 1.6 + r() * 0.8);
+      p.cut();
+      return ways.rampe(p, o);
+    },
+    bruch(p, o, d, r) {
+      p.flat(12).cut();
+      const n = 6 + Math.round(r() * 2 + d * 3);
+      for (let i = 0; i < n; i++) {
+        p.set({ slab: true, plate: true, pace: 13 }).flat(3.25).cut();
+      }
+      return ways.rampe(p, o);
+    },
+    saeulen(p, o, d, r) {
+      // Felssäulen, über die man mit Schwung hinwegrollt
+      p.flat(16).cut();
+      const n = 4 + Math.round(r() + d * 2);
+      for (let i = 0; i < n; i++) p.move(3.2 + d, -0.7 - r() * 0.3).flat(5.5 - d).cut();
+      p.move(3.2, -0.9).flat(6).cut();
+      return ways.rampe(p, o);
+    },
+  };
+
+  // Baut eine Kette aus Teilen. Jedes liegt genau dort, wo das Motorrad nach dem
+  // vorigen ankommt.
   function buildRide(p, r, d, q, spec) {
-    const g = q.gravity;
     const { v } = spec;
-    const cap = v + Math.max(0, d - 0.25) * (0.3 + r() * 1.3);
-    const speed = v - 0.25;
-    let a = { rampe: 0.85, steil: 1.05, flach: 0.5, kante: 0 }[spec.from];
-    // Wo Dauergas zu schnell wäre, stehen Bremspfeile an der Auffahrt.
-    if (cap > v + 0.6) p.set({ mark: 'slow' }).flat(24).cut();
-    else p.flat(10).cut();
-    p.set({ cap, min: v - 0.5 }).flat(10);
-    if (a) p.bend(9, 0, a);
-    p.cut();
-    let start = null; // Lage im Weltkoordinatensystem
+    // Später ist etwas mehr Tempo möglich, als gut ist.
+    const o = { cap: v + 0.3 + Math.max(0, d - 0.25) * (0.2 + r() * 0.9), min: v - 0.5 };
+    const [a0, v0 = v - 0.25] = ways[spec.from](p, o, d, r, spec);
+    let a = a0;
+    let vx = v0 * Math.cos(a);
+    let vy = v0 * Math.sin(a);
+    let from = null; // Abflugpunkt nach einem Trampolin
+    let g = q.gravity;
     // Mittelpunkt des Motorrads t Sekunden nach dem Absprung
     const fly = (t) => ({
-      x: p.x - Math.sin(a) * CG + speed * Math.cos(a) * t,
-      y: p.y + Math.cos(a) * CG + speed * Math.sin(a) * t - (g * t * t) / 2,
+      x: (from ? from.x : p.x - Math.sin(a) * CG) + vx * t,
+      y: (from ? from.y : p.y + Math.cos(a) * CG) + vy * t - (g * t * t) / 2,
     });
     const trim = 1 - 0.12 * Math.max(0, d - 0.3);
-    for (const part of spec.parts) {
-      const dive = part.dive + (r() - 0.5) * 0.08;
-      const t = (speed * Math.sin(a) + Math.tan(dive) * speed * Math.cos(a)) / g;
-      const h0 = 0.24 - dive; // etwas flacher als der Flug, damit man sanft aufsetzt
+    const place = (part) => {
+      g = q.gravity * (part.float ? 0.42 : 1);
+      const dive = part.dive + (r() - 0.5) * 0.06;
+      const t = (vy + Math.tan(dive) * vx) / g;
+      const s = SHAPES[part.kind](part.out + dive - 0.24, part.rad);
+      const h0 = s.bounce ? 0 : 0.24 - dive; // etwas flacher als der Flug, damit man sanft aufsetzt
       const c = fly(t);
+      if (part.float) p.zones.push({ x0: fly(0).x + 0.6, x1: c.x - 0.5, y: fly(t / 2).y, g: 0.42 });
       for (let i = 1; i <= 3; i++) p.gems.push(fly((t * i) / 4));
-      if (d > 0.35 && r() < 0.25 + d * 0.3) {
+      if (d > 0.35 && r() < 0.1 + d * 0.65) {
         // Säge neben der Flugbahn, feststehend
         const m = fly(t * 0.5);
         const rad = 1 + d * 0.4;
         p.saws.push({ x: m.x, y: m.y + (r() < 0.6 ? 1 : -1) * (rad + 2.7 - d * 0.5), r: rad, amp: 0, w: 0, ph: 0 });
       }
-      const s = SHAPES[part.kind](part.out - h0, part.rad);
-      const lead = 2.6;
-      start = { x: c.x + Math.sin(h0) * CG - Math.cos(h0) * lead, y: c.y - Math.cos(h0) * CG - Math.sin(h0) * lead };
+      const lead = s.bounce ? 4.5 : 2.6;
+      const start = { x: c.x + Math.sin(h0) * CG - Math.cos(h0) * lead, y: c.y - Math.cos(h0) * CG - Math.sin(h0) * lead };
       // Umriss aus Geraden und Kreisbögen
       const pts = [{ x: 0, y: 0 }];
       let h = h0;
       let hub = null;
-      const from = [];
+      const joints = [];
       s.segs.forEach(([len, turn], i) => {
-        const l = i === 0 ? len : len * trim;
-        const o = pts[pts.length - 1];
-        from.push(pts.length - 1);
-        if (s.hub === 'c' + i) hub = { x: o.x - (Math.sin(h) * l) / turn, y: o.y + (Math.cos(h) * l) / turn };
+        const l = i === 0 || s.block ? len : len * trim;
+        const e0 = pts[pts.length - 1];
+        joints.push(pts.length - 1);
+        if (s.hub === 'c' + i) hub = { x: e0.x - (Math.sin(h) * l) / turn, y: e0.y + (Math.cos(h) * l) / turn };
         const n = Math.max(2, Math.ceil(l / STEP));
         for (let k = 1; k <= n; k++) {
           const u = h + (turn * (k - 0.5)) / n;
@@ -425,26 +511,74 @@
         }
         h += turn;
       });
-      if (typeof s.hub === 'number') hub = pts[Math.round((pts.length - 1) * s.hub)];
-      p.to(start.x, start.y);
-      const mv = s.turn ? { type: 'turn', turn: s.turn, cx: start.x + hub.x, cy: start.y + hub.y } : undefined;
-      p.set({ slab: true, arc: true, open: true, look: part.look, cap, min: v - 0.5, mv });
       const N = pts.length - 1;
-      p.curve(N * STEP, (u) => { const e = pts[Math.round(u * N)]; return [e.x, e.y]; });
-      if (s.loop) p.loopFrom(from[1]);
-      p.cut();
-      a = h;
-      if (mv) {
-        // Weiter geht es von der gedrehten Endlage aus
-        const x = p.x - mv.cx;
-        const y = p.y - mv.cy;
-        p.to(mv.cx + x * Math.cos(s.turn) - y * Math.sin(s.turn), mv.cy + x * Math.sin(s.turn) + y * Math.cos(s.turn));
-        a += s.turn;
+      if (typeof s.hub === 'number') hub = { ...pts[Math.round(N * s.hub)] };
+      if (s.arm) {
+        hub.x -= Math.sin(h0) * s.arm;
+        hub.y += Math.cos(h0) * s.arm;
       }
-      a = wrap(a);
-    }
+      p.to(start.x, start.y);
+      const lay = (i0, i1) => p.curve((i1 - i0) * STEP, (u) => {
+        const e = pts[i0 + Math.round(u * (i1 - i0))];
+        return [e.x - pts[i0].x, e.y - pts[i0].y];
+      });
+      const base = { slab: true, arc: true, open: true, look: part.look, ...o };
+      if (s.block) {
+        lay(0, N).cut();
+        a = 0;
+        return;
+      }
+      if (s.plates) {
+        // Der Bogen besteht aus Platten, die hinter dem Motorrad wegbrechen.
+        const n = Math.round(N / 12);
+        for (let i = 0; i < n; i++) {
+          p.set({ slab: true, open: true, plate: true, pace: 12, run: start.x, ...o });
+          lay(Math.round((N * i) / n), Math.round((N * (i + 1)) / n)).cut();
+        }
+      } else {
+        const mv = hub && { type: 'turn', turn: s.turn, cx: start.x + hub.x, cy: start.y + hub.y, tx: s.tx || 0, ty: s.ty || 0 };
+        if (s.bounce) p.set({ ...base, look: 'feder', bounce: [part.rad || 12, part.out > 0.9 ? 17 : 14] });
+        else p.set({ ...base, mv: mv || undefined, shot: s.shot, look: s.shot ? 'rohr' : s.arm ? 'seil' : part.look });
+        lay(0, N);
+        if (s.loop) p.loopFrom(joints[1]);
+        p.cut();
+        if (mv) {
+          // Weiter geht es von der Endlage aus
+          const x = p.x - mv.cx;
+          const y = p.y - mv.cy;
+          p.to(mv.cx + x * Math.cos(s.turn) - y * Math.sin(s.turn) + mv.tx, mv.cy + x * Math.sin(s.turn) + y * Math.cos(s.turn) + mv.ty);
+          h += s.turn;
+        }
+      }
+      a = wrap(h);
+      from = null;
+      vx = (s.shot || v - 0.25) * Math.cos(a);
+      vy = (s.shot || v - 0.25) * Math.sin(a);
+      if (s.bounce) {
+        from = c;
+        vx = part.rad || 12;
+        vy = part.out > 0.9 ? 17 : 14;
+      }
+    };
+    spec.parts.forEach(place);
+    g = q.gravity;
     for (let i = 1; i <= 3; i++) p.gems.push(fly(i * 0.35));
-    landing(p, a, speed, g);
+    if (spec.end === 'gipfel') place({ kind: 'abhang', out: 0, dive: 1, look: '', rad: 0 });
+    else if (spec.end === 'fall') place({ kind: 'abhang', out: 0, dive: 1.12, look: '', rad: 22 });
+    else {
+      // Landung 5.5 tiefer, als Straße, Bruchplatten oder Treppe
+      const c = fly((vy + Math.sqrt(vy * vy + 2 * g * 5.5)) / g);
+      const y = c.y - CG;
+      if (spec.end === 'bruch') {
+        p.to(c.x - 7, y);
+        for (let i = 0; i < 8; i++) p.set({ slab: true, open: true, plate: true, pace: 11 }).flat(3.25).cut();
+        p.flat(22).cut();
+      } else if (spec.end === 'treppe') {
+        p.to(c.x - 7, y);
+        for (let i = 0; i < 4; i++) p.flat(i ? 8 : 15).cut().move(2.4, -1.8);
+        p.runout(8, 1).flat(20).cut();
+      } else p.to(Math.max(p.x + 3, c.x - 7.5), y + 2.5).runout(12, 3).flat(22).cut();
+    }
   }
 
   const PIECES = {
@@ -467,7 +601,7 @@
       // Später steht eine Säge an der Flugbahn: mal muss man schnell, mal langsamer sein.
       const saw = d > 0.3;
       const slow = saw && w < 17.5 && r() < 0.25 + d * 0.3;
-      if (slow) p.set({ mark: 'slow' });
+      if (saw) p.view = 44;
       p.flat(saw ? 34 : 16).ramp(h * 3.6, h).arc(0.55, q.vmax * (slow ? 0.8 : 0.95), q.gravity, 4).cut();
       const rad = 1.1 + d * 0.4;
       if (saw) p.cross(13, 0.55, q.vmax, q.gravity, rad, slow ? 0.9 : r() < 0.6 ? -rad - 1.5 : rad + 1.4, 5, 1.2 + d * 0.4);
@@ -515,7 +649,8 @@
     platte(p, r, d) {
       // Nur mit Vollgas: Die Platten brechen direkt hinter dem Motorrad weg.
       const n = 8 + Math.round(r() * 2 + d * 6);
-      p.set({ mark: 'fast' }).flat(24).cut();
+      p.view = 24;
+      p.flat(24).cut();
       p.row(4, 3 + Math.round(d * 3));
       for (let i = 0; i < n; i++) p.set({ slab: true, plate: true }).flat(3.25).cut();
       p.flat(16).cut();
@@ -533,7 +668,8 @@
       const h = 2.4;
       const near = reach(q, 0.55, 2.5, q.vmax - 1);
       const land = reach(q, 0.55, 6.5, q.vmax - 0.5) + 6.5;
-      p.set({ mark: 'slow' }).flat(24).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.74, q.gravity, 3).cut();
+      p.view = 34;
+      p.flat(24).ramp(h * 3.6, h).arc(0.55, q.vmax * 0.74, q.gravity, 3).cut();
       const len = near * (0.56 - d * 0.14);
       p.move(near * 0.42, -2.5).flat(len - 6).ramp(6, 1.8).cut();
       p.move(land - near * 0.42 - len, -5.8).runout(10, 2).flat(18).cut();
@@ -614,7 +750,7 @@
       const h = 4;
       const saw = d > 0.25;
       const slow = saw && r() < 0.25 + d * 0.35;
-      if (slow) p.set({ mark: 'slow' });
+      if (saw) p.view = 44;
       p.flat(saw ? 34 : 16).cut();
       if (!saw) p.set({ boost: 21 });
       p.ramp(h * 2.67, h).arc(0.75, slow ? 18 : 21, 15, 4).cut();
@@ -643,7 +779,7 @@
       const v = 12;
       // Später bremst die Bahn nicht mehr ganz ab, dann muss man selbst vom Gas.
       const slow = d > 0.4;
-      if (slow) p.set({ mark: 'slow' });
+      p.view = 34;
       p.flat(slow ? 24 : 12).cut();
       p.set({ cap: v + Math.max(0, d - 0.4) * (0.9 + r() * 1.9) }).flat(12).cut();
       const half = 3.5 - d * 0.55;
@@ -739,7 +875,8 @@
     kreisel(p, r, d) {
       // Zwei Sägen kreisen in der Flugbahn. Den Moment abpassen und hindurch.
       const h = 4;
-      p.set({ mark: 'fast' }).flat(26).cut().flat(4).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
+      p.view = 30;
+      p.flat(26).cut().flat(4).ramp(h * 2.67, h).arc(0.75, 21, 15, 4).cut();
       // Bei der Ankunft steht eine Säge oben und eine unten.
       const ph = Math.PI / 2 + (r() - 0.5) * (0.3 + d * 0.15);
       for (const k of [0, Math.PI]) p.saws.push({ x: p.x + 13, y: p.y + 6.2, r: 0.9 + d * 0.5, amp: 0, orb: 5, w: 1.7 + d * 0.5, ph: ph + k });
@@ -752,11 +889,12 @@
       const g = q.gravity;
       const v = 15.5 + r() * 2;
       const D = 15;
-      const half = 3.2 - d * 0.8;
-      p.flat(6).cut().set({ tempo: [v - 1.6 + d * 0.6, v + 1.6 - d * 0.6] }).flat(40).ramp(8, 2.2).cut();
+      const half = 3.4 - d * 0.8;
+      p.view = 48;
+      p.flat(6).cut().set({ tempo: [v - 1.6 + d * 0.6, v + 1.6 - d * 0.6], cap: 20 }).flat(40).ramp(8, 2.2).cut();
       const y = flight(D, 0.55, v, g) - 0.8;
-      p.path(0.55, v, g, D + 5).wall(D, y + half, 0, 9, -1, 0).wall(D, y - half, 0, -8, -1, 0);
-      p.gems.push({ x: p.x + D, y: p.y + y });
+      p.wall(D, y + half, 0, 9, -1, 0).wall(D, y - half, 0, -8, -1, 0);
+      p.gems.push({ x: p.x + D, y: p.y + y, keep: true });
       p.move(D + 3, flight(D + 6, 0.55, v, g) - 2.2).runout(12, 3).flat(22).cut();
     },
     trittsteine(p, r, d, q) {
@@ -764,9 +902,10 @@
       const v = 16.5;
       const n = 2 + Math.round(r() * 0.6 + d);
       const tempo = [v - 2, v + 2.4 - d * 0.6];
-      p.flat(6).cut().set({ tempo }).flat(38).ramp(4.5, 1.125).cut();
+      p.view = 44;
+      p.flat(6).cut().set({ tempo, cap: 20.5 }).flat(38).ramp(4.5, 1.125).cut();
       for (let i = 0; i <= n; i++) {
-        p.path(0.5, v, q.gravity, 16).arc(0.5, v, q.gravity, 2);
+        p.arc(0.5, v, q.gravity, 2);
         if (i < n) p.move(13, -1.6).set({ slab: true, tempo }).flat(3.6 - d).ramp(4.5, 1.125).cut();
       }
       p.move(13, -2.5).runout(10, 2).flat(24).cut();
@@ -777,6 +916,7 @@
       const v = 17;
       const tempo = [v - 1.7, v + 2.3 - d * 0.7];
       const D = 14;
+      p.view = 70;
       p.flat(6).cut().set({ tempo }).flat(26).cut();
       const n = 6 + Math.round(r() * 2 + d * 3);
       for (let i = 0; i < n; i++) p.set({ slab: true, plate: true, pace: 14.5, tempo }).flat(3.25).cut();
@@ -784,9 +924,8 @@
       tempo.push(p.y); // Höhe der Kante, gilt schon ab der Anfahrt
       const rad = 1.5;
       const y = flight(D, 0.55, v, g) + rad + 0.45 + 1.7 - d * 0.6;
-      p.path(0.55, v, g, D + 5);
       for (let i = 0; i < 3; i++) p.saw(D + i * 0.4, y + i * 2.7, rad);
-      p.gems.push({ x: p.x + D, y: p.y + flight(D, 0.55, v, g) });
+      p.gems.push({ x: p.x + D, y: p.y + flight(D, 0.55, v, g), keep: true });
       p.move(D + 3, flight(D + 3, 0.55, v - 1.8, g) - 0.4).runout(12, 3).flat(22).cut();
     },
     deckel(p, r, d, q) {
@@ -794,11 +933,11 @@
       const v = 16 + r();
       const a = 1.2;
       const s = Math.tan(a);
+      p.view = 40;
       const top = CG + (v * Math.sin(a)) ** 2 / (2 * q.gravity);
       p.flat(6).cut().set({ tempo: [v - 1, v + 2.2 - d * 0.8] }).flat(34).bend(6, 0, a).cut();
-      p.path(s, v, q.gravity, 9.5);
       p.wall(-1, top + 2.7 - d * 0.6, 15, 0, 0, -1);
-      p.gems.push({ x: p.x + 6, y: p.y + top });
+      p.gems.push({ x: p.x + 6, y: p.y + top, keep: true });
       p.move(7, top - 3).set({ slab: true }).flat(14).curve(16, (t) => [16 * t, -3 * (1 - Math.cos(Math.PI * t))]).cut();
       p.flat(16).cut();
     },
@@ -875,9 +1014,6 @@
       for (const t of [0.35, 0.65, 0.95]) p.gems.push({ x: p.x + v * Math.cos(a) * t - 0.5, y: p.y + v * Math.sin(a) * t - (q.gravity * t * t) / 2 + 0.3 });
       p.move(4.6 + d * 0.8, 0).bend(15, -1.12, 0).flat(18).cut();
     },
-    kontrolle(p) {
-      p.flat(36).cut();
-    },
     ziel(p) {
       p.flat(12).cut();
       p.flat(140).cut();
@@ -897,14 +1033,15 @@
       this.pieces = [];
       this.gems = [];
       this.saws = [];
-      this.paths = []; // gezeigte Flugbahnen der Tempo-Abschnitte
+      this.zones = [];
+      this.hunts = [];
+      this.views = []; // Strecken, auf denen die Kamera weiter vorausschaut
+      this.huntNo = 0; // nächste Verfolgersäge
+      this.huntAt = -1; // Weg der laufenden Säge, -1 = keine unterwegs
       this.spikes = []; // Stachelleisten: Strecke a-b, Spitzen in Richtung n
       this.gemCount = 0;
       this.gemLow = 0;
       this.gemsGot = 0;
-      this.checks = []; // Kontrollpunkte: { x, strip }
-      this.checkNo = 0;
-      this.saved = null; // Stand am letzten Kontrollpunkt
       this.seen = {};
       this.hardRow = 0;
       this.penX = -22;
@@ -932,8 +1069,9 @@
       if (this.level) {
         const track = this.level.track;
         for (let i = 0; i < track.length; i++) {
-          const d = Math.min(1, this.level.d + (0.15 * i) / track.length);
-          this.add(track[i] === '|' ? 'kontrolle' : BY_KEY[track[i]], d);
+          // Jeder Abschnitt hat im Level seine feste Gestalt, egal an welcher Stelle er kommt.
+          this.rand = rng(this.level.seed * 7919 + track.codePointAt(i) * 104729);
+          this.add(BY_KEY[track[i]], Math.min(1, this.level.d));
         }
         this.add('ziel');
         this.goal = this.pieces[this.pieces.length - 1].x0 + 12;
@@ -954,39 +1092,18 @@
       return c;
     }
 
-    // Merkt den Stand am Kontrollpunkt; von dort geht es nach einem Sturz weiter.
-    checkpoint() {
-      const c = this.checks[this.checkNo];
-      if (!c || !this.b.ground || this.b.x < c.x) return;
-      this.checkNo++;
-      const s = this.clone(true);
-      s.saved = null;
-      s.mult = 1;
-      s.low = Math.min(s.low, c.strip);
-      Object.assign(s.b, { strip: c.strip, s: 9, v: 0, tilt: 0, tiltV: 0, w: 0, rot: 0, air: 0, ground: true });
-      s.place();
-      this.saved = s;
-      this.emit('check', { n: this.checkNo, x: c.x });
-    }
-    // Neuer Versuch ab dem letzten Kontrollpunkt, oder null
-    retry() {
-      if (!this.saved) return null;
-      const s = this.saved.clone(true);
-      s.saved = this.saved;
-      return s;
-    }
-
     add(type, level = 0) {
       const pen = new Pen(this.penX, this.penY);
       const d = this.level ? level : clamp(this.score / 400, 0, 1);
       PIECES[type](pen, this.rand, d, this.tune);
-      if (type === 'kontrolle') this.checks.push({ x: this.penX + 9, strip: this.strips.length });
       this.strips.push(...pen.strips);
       this.saws.push(...pen.saws);
       this.spikes.push(...pen.spikes);
-      this.paths.push(...pen.paths);
+      this.zones.push(...pen.zones);
+      this.hunts.push(...pen.hunts);
+      if (pen.view) this.views.push([this.penX - 6, this.penX + pen.view]);
       // Nur jeder dritte bleibt: Diamanten sollen selten sein.
-      this.gems.push(...pen.gems.sort((a, b) => a.x - b.x).filter(() => this.gemCount++ % 3 === 0));
+      this.gems.push(...pen.gems.sort((a, b) => a.x - b.x).filter((q) => q.keep || this.gemCount++ % 3 === 0));
       this.pieces.push({ type, x0: this.penX, x1: pen.x });
       this.penX = pen.x;
       this.penY = pen.y;
@@ -1179,9 +1296,16 @@
             st.du *= 1 - 4 * DT;
           }
           st.u = Math.min(1, st.u + st.du * DT);
-          const ang = m.turn * st.u * st.u * (3 - 2 * st.u);
-          st.va = (ang - st.ang) / DT;
-          st.ang = ang;
+          const w = st.u * st.u * (3 - 2 * st.u);
+          st.va = (m.turn * w - st.ang) / DT;
+          st.ang = m.turn * w;
+          if (m.ty) {
+            // Aufzug: fährt mit dem Motorrad hoch oder hinunter
+            st.vx = (m.tx * w - st.dx) / DT;
+            st.vy = (m.ty * w - st.dy) / DT;
+            st.dx = m.tx * w;
+            st.dy = m.ty * w;
+          }
         } else if (m.type === 'gear') {
           if (b.ground && this.strips[b.strip] === st) {
             // Dreht sanft an und läuft danach aus
@@ -1214,10 +1338,10 @@
     crumble(j) {
       const from = this.strips[j];
       const pace = from.len / (from.pace || this.tune.vmax * CHASE);
-      for (let i = j; this.strips[i] && this.strips[i].plate; i++) {
+      for (let i = j; this.strips[i] && this.strips[i].plate && this.strips[i].run === from.run; i++) {
         this.strips[i].touched = this.t + (i - j + 1) * pace + 0.02;
       }
-      for (let i = j - 1; i >= 0 && this.strips[i].plate; i--) this.strips[i].touched = this.t + (j - i) * 0.05;
+      for (let i = j - 1; i >= 0 && this.strips[i].plate && this.strips[i].run === from.run; i--) this.strips[i].touched = this.t + (j - i) * 0.05;
       this.emit('crack', {});
     }
 
@@ -1243,6 +1367,28 @@
     sawAt(w) {
       const a = this.phase(w, w.x);
       return w.orb ? { x: w.x + w.orb * Math.cos(a), y: w.y + w.orb * Math.sin(a) } : { x: w.x, y: w.y + w.amp * Math.sin(a) };
+    }
+
+    // Verfolgersäge: rollt los, sobald man vorbei ist, immer mit demselben Abstand.
+    hunt() {
+      const h = this.hunts[this.huntNo];
+      if (!h) return;
+      const b = this.b;
+      if (this.huntAt < 0) {
+        if (b.cx < h.from) return;
+        this.huntAt = 0;
+      }
+      this.huntAt += h.v * DT;
+      const q = this.huntPos();
+      if (!q) {
+        this.huntNo++;
+        this.huntAt = -1;
+      } else if (Math.hypot(q.x - b.cx, q.y - b.cy) < h.r + 0.45) this.crash('saw');
+    }
+    huntPos() {
+      const h = this.hunts[this.huntNo];
+      const i = Math.floor(Math.max(0, this.huntAt) / STEP);
+      return h && h.pts[i];
     }
 
     collect() {
@@ -1284,8 +1430,9 @@
           return;
         }
       }
+      this.hunt();
+      if (this.dead) return;
       this.collect();
-      this.checkpoint();
       while (this.pieces[this.nextPiece] && b.x > this.pieces[this.nextPiece].x1) {
         this.nextPiece++;
         this.score += 1;
@@ -1366,6 +1513,10 @@
           b.strip++;
         } else {
           b.s = st.len;
+          if (st.shot) {
+            b.v = st.shot; // Kanone
+            this.emit('kick', {});
+          }
           this.takeoff(true);
           b.cx += b.vx * DT;
           b.cy += b.vy * DT;
@@ -1387,7 +1538,7 @@
       this.place();
 
       const q = this.at(b.strip, b.s);
-      const press = b.v * b.v * q.k + g * Math.cos(q.h) + (q.loop && hold ? 6 : 0);
+      const press = b.v * b.v * q.k + g * Math.cos(q.h) + (q.loop && hold ? 6 : 0) + (this.strips[b.strip].mag || 0);
       if (press < -0.5) this.takeoff(false);
     }
 
@@ -1467,7 +1618,9 @@
 
     stepAir(hold) {
       const b = this.b;
-      const { gravity: g, spin, delay } = this.tune;
+      const { spin, delay } = this.tune;
+      let g = this.tune.gravity;
+      for (const z of this.zones) if (b.cx > z.x0 && b.cx < z.x1) g *= z.g;
       b.air += DT;
       b.grace -= DT;
       b.vy -= g * DT;
@@ -1527,10 +1680,10 @@
         let low = Infinity;
         for (let i = this.low; i < this.strips.length; i++) {
           const st = this.strips[i];
-          if (st.x0 > b.x + 20) break;
+          if (st.x0 > b.x + 55) break;
           if (!st.gone && st.x1 > b.x - 20) low = Math.min(low, st.pts[0].y);
         }
-        if (b.y < low - 6) this.crash('gap');
+        if (low < Infinity && b.y < low - 6) this.crash('gap');
       }
     }
 
@@ -1571,6 +1724,14 @@
         this.emit('touch', { impact });
       }
       this.place();
+      if (st.bounce) {
+        // Trampolin: immer derselbe Absprung, egal wie man aufkommt
+        this.takeoff(false);
+        [b.vx, b.vy] = st.bounce;
+        b.w = clamp(-b.a, -0.6, 0.6);
+        b.grace = 0.35;
+        this.emit('kick', {});
+      }
     }
   }
 

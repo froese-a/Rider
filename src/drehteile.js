@@ -1,4 +1,4 @@
-// 50 Abschnitte aus grünen Drehteilen und Bögen. Reine Daten, gebaut in sim.js (buildRide).
+// 138 Abschnitte aus Drehteilen, Bögen und mehr. Reine Daten, gebaut in sim.js (buildRide).
 //
 // Eintrag: [Auffahrt, Tempo, 'Teil Ausgang Aussehen Radius Sturz', ...]
 //   Auffahrt: rampe, steil, flach, kante (ohne Rampe hinunter)
@@ -65,15 +65,114 @@
     ['rampe', 16.5, 'rad 34 pfeile', 'bogen 46 -', 'rad 34 pfeile', 'bogen 44 -'],
     ['rampe', 17, 'schale 48 zahn', 'rad 34 speichen', 'sichel 58 kranz', 'mulde 44 -'],
   ];
-  // Ein Zeichen je Abschnitt: a-z, dann griechische Buchstaben
+  // Weitere Abschnitte: "Auffahrt Tempo Ende | Teil | Teil ...", Teile wie oben.
+  // Auffahrten: auch turbo, jagd (Säge im Nacken), hoehle (Stacheldecke), wellen,
+  //   bruch, saeulen, looping:oval, :dreieck, :tropfen, :wabe
+  // Teile: auch tramp, kanone, aufzug, fallbrett, pendel, bruchbogen. ~ = im Schwebefeld
+  // Ende: strasse, gipfel, fall, treppe, bruch
+  const MIX = `
+rampe 16.5 strasse | tramp 40 -
+rampe 16.5 strasse | tramp 40 - | tramp 40 -
+flach 16.5 gipfel | tramp 60 -
+rampe 16.5 strasse | bogen 48 leiter | tramp 40 - | mulde 44 -
+kante 16 strasse | tramp 60 - 12 50 | schale 48 zahn
+turbo 16.5 strasse | tramp 40 - | bogen 44 doppel
+rampe 16.5 treppe | tramp 60 - | tramp 60 -
+rampe 16.5 fall | tramp 40 - | kanone 38 -
+rampe 16.5 strasse | kanone 40 -
+flach 16.5 gipfel | kanone 45 -
+steil 16.5 bruch | kanone 32 -
+rampe 16.5 strasse | kanone 38 - | wanne 44 speichen
+kante 16.5 strasse | kanone 36 - 0 55 | bogen 48 perlen
+rampe 16.5 fall | mulde 44 - | kanone 42 -
+rampe 16.5 strasse | ~bogen 46 perlen
+flach 16.5 strasse | ~schale 48 kranz
+rampe 16.5 gipfel | ~tramp 40 -
+steil 16.5 strasse | ~mulde 46 doppel | wiege 46 perlen
+rampe 16.5 strasse | bogen 44 - | ~bogen 44 leiter
+kante 16 strasse | mulde 48 - 0 52 | ~rad 32 perlen
+rampe 16.5 treppe | ~balken 32 pfeile
+rampe 16.5 strasse | ~kanone 34 -
+rampe 16.5 strasse | pendel 42 -
+flach 16.5 strasse | pendel 44 - 13
+rampe 16.5 gipfel | pendel 46 - | mulde 42 leiter
+kante 16 strasse | pendel 44 - 11 50 | bogen 46 -
+rampe 16.5 strasse | pendel 42 - | pendel 42 -
+turbo 16.5 fall | pendel 45 - 14
+rampe 16.5 strasse | aufzug 40 leiter
+flach 16.5 fall | aufzug 34 doppel 9
+rampe 16.5 strasse | aufzug 40 pfeile | bogen 46 -
+steil 16.5 gipfel | aufzug 42 leiter 8
+kante 16 strasse | fallbrett 45 leiter 8 50
+rampe 16.5 strasse | fallbrett 46 pfeile | schale 48 pfeile
+rampe 16.5 bruch | aufzug 40 perlen | fallbrett 42 perlen
+rampe 16.5 treppe | fallbrett 44 gewicht 10
+rampe 16.5 strasse | bruchbogen 45 -
+flach 16.5 bruch | bruchbogen 40 -
+rampe 16.5 strasse | bruchbogen 46 - | bogen 46 -
+rampe 16.5 gipfel | bruchbogen 44 - | bruchbogen 44 -
+bruch 16.5 bruch | mulde 46 -
+bruch 16.5 strasse | bruchbogen 46 - | haken 46 zahn
+bruch 16.5 fall | bogen 50 leiter
+bruch 16.5 treppe | kanone 32 -
+jagd 16.5 strasse | bogen 46 -
+jagd 16.5 gipfel | mulde 44 leiter
+jagd 16.5 strasse | tramp 40 -
+jagd 16.5 fall | schale 48 speichen
+jagd 16.5 treppe | kanone 34 -
+jagd 16.5 bruch | pendel 42 -
+hoehle 16.5 strasse | bogen 44 -
+hoehle 16.5 gipfel | wiege 46 leiter
+hoehle 16.5 fall | mulde 46 doppel
+hoehle 16.5 strasse | ~schale 46 perlen
+hoehle 16.5 bruch | aufzug 40 zahn
+wellen 16.5 strasse | bogen 48 flossen
+wellen 16.5 treppe | mulde 44 -
+wellen 16.5 fall | balken 32 zahn
+wellen 16.5 gipfel | tramp 40 -
+wellen 16.5 strasse | rad 34 leiter
+saeulen 16.5 strasse | mulde 46 -
+saeulen 16.5 treppe | schale 48 doppel
+saeulen 16.5 gipfel | bogen 46 perlen
+saeulen 16.5 strasse | kanone 36 -
+saeulen 16.5 fall | pendel 42 - 12
+turbo 16.5 strasse | bogen 46 leiter
+turbo 16.5 gipfel | schale 46 kranz
+turbo 16.5 treppe | mulde 40 -
+turbo 16.5 strasse | rad 34 zahn
+turbo 16.5 bruch | bruchbogen 42 -
+looping:oval 16.5 strasse | bogen 46 -
+looping:oval 16.5 gipfel | tramp 40 -
+looping:oval 16.5 fall | kanone 38 -
+looping:dreieck 16.5 strasse | mulde 46 -
+looping:dreieck 16.5 treppe | schale 46 zahn
+looping:dreieck 16.5 strasse | pendel 42 -
+looping:tropfen 16.5 strasse | bogen 48 perlen
+looping:tropfen 16.5 fall | wiege 46 kranz
+looping:tropfen 16.5 bruch | aufzug 38 leiter
+looping:wabe 16.5 strasse | mulde 44 leiter
+looping:wabe 16.5 gipfel | balken 32 doppel
+looping:wabe 16.5 strasse | ~bogen 44 -
+rampe 16.5 fall | bogen 48 -
+steil 16.5 fall | rad 34 kranz
+rampe 16.5 gipfel | doppelbogen 44 leiter
+flach 16.5 treppe | steilbogen 58 perlen
+rampe 16.5 bruch | knick 44 doppel
+kante 16.5 gipfel | sichel 56 zahn 0 60`;
+  // Ein Zeichen je Abschnitt: a-z, griechisch, dann fortlaufend ab U+4E00
   const KEYS = [...'abcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'];
-  globalThis.RiderRides = RIDES.map((r, i) => ({
-    key: KEYS[i],
-    from: r[0],
-    v: r[1],
-    parts: r.slice(2).map((s) => {
-      const [kind, out, look, rad, dive] = s.split(' ');
-      return { kind, out: (+out * Math.PI) / 180, look: look === '-' ? '' : look, rad: +rad || 0, dive: ((+dive || 45) * Math.PI) / 180 };
-    }),
-  }));
+  const deg = Math.PI / 180;
+  const read = (s) => {
+    const [kind, out, look, rad, dive] = s.trim().split(' ');
+    const float = kind[0] === '~';
+    return { kind: float ? kind.slice(1) : kind, float, out: +out * deg, look: look === '-' ? '' : look, rad: +rad || 0, dive: (+dive || 45) * deg };
+  };
+  const mixed = MIX.trim().split('\n').map((l) => {
+    const [head, ...parts] = l.split('|');
+    const [way, v, end] = head.trim().split(' ');
+    const [from, shape] = way.split(':');
+    return { from, shape, look: 'leiter', v: +v, end, parts: parts.map(read) };
+  });
+  const first = RIDES.map((r) => ({ from: r[0], v: r[1], parts: r.slice(2).map(read) }));
+  globalThis.RiderRides = [...first, ...mixed].map((r, i) => ({ ...r, key: KEYS[i] || String.fromCodePoint(0x4e00 + i) }));
 }

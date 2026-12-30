@@ -1,7 +1,7 @@
 # Neon-Stunt-Arcade
 
 Motorrad-Stuntspiel mit einem Finger, fürs Handy im Hochformat. 100 Level
-mit Kontrollpunkten in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
+in vier Welten, ein Endlosmodus und eine Garage mit Bikes und Leuchtspuren. Läuft im Browser, ohne Build-Schritt und ohne
 Abhängigkeiten: `index.html` öffnen.
 
 ## Steuerung
@@ -17,25 +17,25 @@ Abhängigkeiten: `index.html` öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
-| `src/drehteile.js` | 50 Abschnitte aus Drehteilen und Bögen als reine Daten, gebaut von `buildRide` in `src/sim.js` |
-| `src/levels.js` | Die 100 Level: Abschnitte, Auslosung, Schwierigkeit |
+| `src/drehteile.js` | 138 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
+| `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
 | `src/bikes.js` | Bikes und Leuchtspuren samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
+| `test/auswahl.mjs` | Stellt die Auswahl je Level neu zusammen, nach gemessener Schwierigkeit |
 
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
-`src/levels.js`, zum Beispiel `'HGL'` für Hügel, Lücke, Looping. Jeder Abschnitt passt hinter jeden.
-Bei jedem neuen Start werden die Abschnitte zufällig gelost, passend zur Schwierigkeit des Levels.
-Nach einem Sturz bleibt die Strecke gleich. Gleiche Bausteine kommen möglichst nicht kurz hintereinander.
+`src/drehteile.js`. Jeder Abschnitt passt hinter jeden.
+Jedes Level hat seine festen Abschnitte (`KEYS` in `src/levels.js`), und jeder davon sieht dort immer gleich aus.
+Bei jedem Öffnen wird nur die Reihenfolge gemischt. Nach einem Sturz bleibt sie gleich, und es geht am Levelanfang los.
 Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).
-In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Striche an der
-Bahn zeigen es an: weiße Pfeile nach vorn heißen Gas, rote zurück heißen loslassen, grün passt.
+In den Tempo-Abschnitten (`tempo` am Fahrbahnstück) enden zu langsam und zu schnell im Sturz. Anzeigen gibt es
+bewusst keine. Dafür zoomt die Kamera vorher heraus (`view`), damit man die Stelle früh sieht.
 
 Geschafft ist ein Level, wenn man ankommt. Flips und perfekte Landungen bringen nur Punkte.
-Nach einem Sturz geht es am letzten Kontrollpunkt weiter.
 
 Abweichung vom Konzept: Die Farbwelt wechselt im Endlosmodus alle 100 statt 25 Punkte,
 weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
@@ -51,7 +51,7 @@ Ein neuer Name in `STORE` setzt nur Spieler ohne Konto zurück. Angemeldete beko
 
 ## Testen
 
-Der Testfahrer plant voraus und muss ankommen, auch aus dem Stand ab jedem Kontrollpunkt. `vollgas` gibt am Boden immer Gas
+Der Testfahrer plant voraus und muss jeden Abschnitt jedes Levels schaffen, langsam und schnell ankommend. `vollgas` gibt am Boden immer Gas
 und tut in der Luft nichts: Ab Level 50 muss er scheitern, sonst ist das Level zu leicht.
 
 ```sh

@@ -93,6 +93,7 @@
   let fade = null; // { from, t } beim Wechsel der Farbwelt
   let pal = WORLDS[0];
   const cam = { x: 0, y: 0, w: 20 };
+  let ahead = 0.28; // Anteil der Breite, um den die Kamera vorausschaut
   let banked = 0; // schon gutgeschriebene Diamanten dieser Fahrt
   let bankedScore = 0; // ebenso Punkte
   let tries = 1;
@@ -116,18 +117,14 @@
     const b = sim.b;
     prev = { x: b.x, y: b.y, a: b.a };
   };
-  // again: weiter ab dem letzten Kontrollpunkt, wenn es einen gibt
-  // Ein neuer Start lost die Abschnitte neu aus, nach einem Sturz bleiben sie gleich.
+  // again: dieselbe Strecke noch einmal von vorn. Sonst wird die Reihenfolge der
+  // Abschnitte neu gemischt; welche Abschnitte ein Level hat, steht fest.
   let level = null;
   function fresh(again) {
     if (!again) level = sel.mode === 'level' ? LEVELS.draw(sel.i, (Math.random() * 2 ** 31) >>> 0) : null;
-    const back = again && sim.retry();
-    if (back) sim = back;
-    else {
-      sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
-      setWorld(level ? level.world : 0);
-      time = 0;
-    }
+    sim = new Sim((Math.random() * 2 ** 32) >>> 0, { level });
+    setWorld(level ? level.world : 0);
+    time = 0;
     tries = again ? tries + 1 : 1;
     banked = sim.gemsGot;
     bankedScore = sim.score;
@@ -144,7 +141,7 @@
     cam.w = 12;
     $('score').textContent = sim.score;
     $('mult').textContent = '';
-    $('bar').innerHTML = '<i></i>' + sim.checks.map((c, n) => `<b class="${n < sim.checkNo ? 'on' : ''}" style="left:${(c.x / sim.goal) * 100}%"></b>`).join('');
+    $('bar').innerHTML = '<i></i>';
     audio.set({ level: 1, muffled: false });
   }
   function home() {
@@ -189,20 +186,6 @@
   function choose(i) {
     sel = { mode: 'level', i };
     home();
-  }
-  // Die ersten Tempo-Abschnitte einer Sitzung erklären sich im Klartext.
-  let tempoSeen = 0;
-  let tempoText = null;
-  function tempoHint() {
-    const b = sim.b;
-    const st = b.ground ? sim.strips[b.strip] : null;
-    const text = st && st.tempo && tempoSeen < 6
-      ? ['Zu langsam: Gas geben', 'Tempo passt', 'Zu schnell: loslassen'][sim.pacing(st) + 1] : null;
-    if (text === tempoText) return;
-    if (!text) tempoSeen++;
-    tempoText = text;
-    if (text) $('hint').textContent = text;
-    else showHint();
   }
   const showHint = () => { $('hint').textContent = mode === 'ride' && hintStep < 3 ? HINTS[hintStep] : ''; };
   function hintDone(i) {
@@ -339,17 +322,10 @@
       }
       $('why').textContent = (sim.off && e.reason !== 'head' ? (sim.off < 0 ? 'Zu langsam abgesprungen' : 'Zu schnell abgesprungen') : REASONS[e.reason]);
       $('best').textContent = note;
-      $('tap').textContent = sim.saved ? `Tippen: weiter ab Kontrollpunkt ${sim.checkNo}` : 'Tippen für den nächsten Versuch';
+      $('tap').textContent = 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';
       earn(0);
       setMode('over');
-    } else if (e.type === 'check') {
-      earn(0);
-      audio.star(0);
-      float('Kontrollpunkt', 28, '#ffffff');
-      $('bar').querySelectorAll('b')[e.n - 1]?.classList.add('on');
-      for (const k of [0, 1]) rings.push({ x: b.cx, y: b.cy, t: -k * 0.12, r: 6, color: k ? pal.b : pal.a });
-      burst(b.cx, b.cy + 1, 30, 12, pal.a, { life: 0.9 });
     } else if (e.type === 'gem') {
       audio.gem(sim.gemsGot);
       burst(e.x, e.y, 9, 8, '#bff6ff', { life: 0.4 });
@@ -426,7 +402,6 @@
       sim.events = [];
       if (mode === 'ride') ev.forEach(handle);
       if (mode === 'ride') {
-        tempoHint();
         if (sim.b.ground && hold && sim.t > 1) hintDone(0);
         if (!sim.b.ground && sim.b.rot > 3) hintDone(1);
         if (sim.level) $('bar').firstElementChild.style.transform = `scaleX(${clamp(sim.b.x / sim.goal, 0, 1)})`;
@@ -487,8 +462,12 @@
       cam.x += (b.cx + 0.4 - cam.x) * e(3);
       cam.y += (b.cy + 0.6 - cam.y) * e(3);
     } else if (!sim.dead) {
-      cam.w += (14 + speed * 0.38 + high * 0.55 - cam.w) * e(1.8);
-      cam.x += (b.cx + cam.w * 0.28 - cam.x) * e(10);
+      // Vor Stellen, an denen das Tempo zählt, geht der Blick früh weit voraus.
+      const far = sim.views.some((q) => b.cx > q[0] && b.cx < q[1]);
+      const chased = sim.huntAt >= 0;
+      ahead += ((far ? 0.4 : chased ? 0.02 : 0.28) - ahead) * e(2.5);
+      cam.w += ((far ? 42 : 14 + speed * 0.38 + high * 0.55 + (chased ? 5 : 0)) - cam.w) * e(far ? 3 : 1.8);
+      cam.x += (b.cx + cam.w * ahead - cam.x) * e(10);
       cam.y += (b.cy - CG + 1.5 - high * 0.4 - cam.y) * e(b.ground ? 6 : 8);
     } else cam.w += (15 - cam.w) * e(2.5);
   }
@@ -606,6 +585,21 @@
       off(1.3);
       each(2, (at) => line([at(-1, 0.3), at(0, 1.3), at(1, 0.3)]));
     },
+    feder({ each, line }) { // Trampolin auf Sprungfedern
+      each(2.2, (at) => line([at(-0.5, 0.3), at(0.5, 0.65), at(-0.5, 1), at(0.5, 1.35), at(-0.5, 1.7), at(0.5, 2.05)]));
+    },
+    seil({ hub, ends, line, dot }) { // Pendelarm: Seile zum Aufhängepunkt
+      if (!hub) return;
+      for (const q of ends()) line([q, hub]);
+      dot(hub, 0.5);
+    },
+    rohr({ tail, line, each }) { // Kanonenrohr am Ende der Bahn
+      each(2.4, (at) => line([at(0, 0.3), at(0, 1)]));
+      const at = tail();
+      line([at(-4.6, 0.5), at(0.6, 0.5), at(0.6, -2.3), at(-4.6, -2.3), at(-4.6, 0.5)]);
+      for (const u of [-3.2, -1.8, -0.4]) line([at(u, -2.3), at(u, -2.8)]);
+      line([at(0.6, 0.9), at(0.6, -2.7)]);
+    },
     pfeile({ each, line }) { // Pfeile in Fahrtrichtung
       each(1.8, (at) => line([at(-0.3, 0.45), at(0.3, 0.85), at(-0.3, 1.25)]));
     },
@@ -641,6 +635,8 @@
         e2.globalAlpha = 1;
       },
       mid: () => frame(Math.round(n / 2)),
+      tail: () => frame(n),
+      ends: () => [frame(3)(0, 0.3), frame(n - 3)(0, 0.3)],
       dot(q, r) {
         e2.beginPath();
         e2.arc(q[0], q[1], r * S, 0, TAU);
@@ -663,7 +659,7 @@
         e2.globalAlpha = 1;
       },
     });
-    if (c) {
+    if (c && m.turn) {
       // Nabe: um diesen Punkt dreht sich das Teil
       e2.beginPath();
       e2.arc(X(c.x), Y(c.y), 0.32 * S, 0, TAU);
@@ -731,9 +727,11 @@
     }
   }
   function drawSaws(left, right) {
-    for (const w of sim.saws) {
+    const list = sim.saws;
+    const h = sim.huntAt >= 0 && sim.huntPos();
+    for (const w of h ? [...list, { x: h.x, y: h.y, r: sim.hunts[sim.huntNo].r, fixed: true }] : list) {
       if (w.x + w.r < left || w.x - w.r > right) continue;
-      const q = sim.sawAt(w);
+      const q = w.fixed ? w : sim.sawAt(w);
       const x = X(q.x);
       const y = Y(q.y);
       if (w.orb) {
@@ -812,7 +810,6 @@
     e2.strokeStyle = alpha(pal.b, 0.45);
     e2.stroke();
     neon(p, 0, n, color, lw);
-    if (st.tempo && !st.gone) drawTempo(st, lw, 0.6);
     const m = st.mv;
     if (m) {
       // Antrieb sichtbar machen: Gelenk oder Schubdüsen
@@ -916,42 +913,33 @@
     M.stroke();
     M.restore();
   }
-  // Tempo-Abschnitt: weiße Pfeile nach vorn = schneller, rote zurück = bremsen,
-  // grüne Striche = genau richtig.
-  function drawTempo(st, lw, low = 0) {
-    const on = mode === 'ride' && Math.abs(sim.b.x - st.x0) < 70;
-    const s = on ? sim.pacing(st) : 0;
-    const color = s < 0 ? '#ffffff' : s > 0 ? '#ff4a2e' : '#3dff7c';
-    const slide = s ? (((clock * 6 * -s) % 2.6) + 2.6) % 2.6 : 0;
-    const p = st.pts;
-    e2.lineWidth = lw * 1.1;
-    e2.strokeStyle = color;
-    e2.beginPath();
-    for (let q = 1.3; q < st.len; q += 2.6) {
-      const at = Math.min(q + slide, st.len - 0.3);
-      let i = 0;
-      while (i < p.length - 1 && p[i].s < at) i++;
-      const c = Math.cos(p[i].h);
-      const n = Math.sin(p[i].h);
-      const w = sim.world(st, p[i].x, p[i].y);
-      const to = (u, h, f) => e2[f](X(w.x + u * c - h * n), Y(w.y + u * n + h * c));
-      to(0.32 * s, -1.35 - low, 'moveTo');
-      to(-0.32 * s, -0.9 - low, 'lineTo');
-      to(0.32 * s, -0.45 - low, 'lineTo');
-    }
-    e2.stroke();
-  }
-  // Die richtige Flugbahn als gepunktete Linie
-  function drawPaths(left, right) {
-    e2.fillStyle = alpha('#3dff7c', 0.75);
-    for (const l of sim.paths) {
-      if (l[l.length - 1].x < left || l[0].x > right) continue;
-      e2.beginPath();
-      for (const q of l) {
-        e2.moveTo(X(q.x), Y(q.y));
-        e2.arc(X(q.x), Y(q.y), 0.11 * S, 0, TAU);
+  // Schwebefeld: Lichtsäule, in der man langsamer fällt
+  function drawZones(left, right) {
+    for (const z of sim.zones) {
+      if (z.x1 < left || z.x0 > right) continue;
+      const x0 = X(z.x0);
+      const x1 = X(z.x1);
+      const y0 = Y(z.y + 17);
+      const y1 = Y(z.y - 17);
+      const f = e2.createLinearGradient(0, y0, 0, y1);
+      f.addColorStop(0, 'rgba(120,200,255,0)');
+      f.addColorStop(0.5, 'rgba(120,200,255,.09)');
+      f.addColorStop(1, 'rgba(120,200,255,0)');
+      e2.fillStyle = f;
+      e2.fillRect(x0, y0, x1 - x0, y1 - y0);
+      e2.lineWidth = Math.max(1.5, 0.09 * S);
+      const n = Math.round((z.x1 - z.x0) / 1.6);
+      for (let i = 0; i < n; i++) {
+        const k = jag(i + 3);
+        const u = (k + clock * (0.12 + 0.12 * jag(i * 7 + 1))) % 1;
+        const x = X(z.x0 + ((i + 0.5) * (z.x1 - z.x0)) / n);
+        const y = Y(z.y - 15 + u * 30);
+        e2.strokeStyle = `rgba(170,225,255,${0.75 * Math.sin(u * Math.PI)})`;
+        e2.beginPath();
+        e2.moveTo(x, y);
+        e2.lineTo(x, y + 1.3 * S);
+        e2.stroke();
       }
-      e2.fill();
     }
   }
   function drawTrack(st, lw) {
@@ -982,22 +970,6 @@
       e2.stroke();
     }
     neon(p, 0, n, pal.a, lw);
-    if (st.tempo) drawTempo(st, lw);
-    if (st.mark) {
-      // Pfeile auf der Fahrbahn: ‹ Gas wegnehmen, › Vollgas
-      const d = st.mark === 'fast' ? 1 : -1;
-      for (let k = 0; k < 7; k++) {
-        const x = X(p[0].x + 5 + k * 2.6 + (d > 0 ? (clock * 5) % 2.6 : 0));
-        const y = Y(p[0].y + 0.75);
-        e2.beginPath();
-        e2.moveTo(x - 0.3 * S * d, y - 0.45 * S);
-        e2.lineTo(x + 0.25 * S * d, y);
-        e2.lineTo(x - 0.3 * S * d, y + 0.45 * S);
-        e2.strokeStyle = alpha(pal.b, d > 0 ? 0.75 : 0.45 + 0.4 * Math.sin(clock * 12));
-        e2.lineWidth = lw * 0.9;
-        e2.stroke();
-      }
-    }
     if (wave) {
       const r = wave.t * 46;
       e2.beginPath();
@@ -1015,34 +987,7 @@
       e2.stroke();
     }
   }
-  function drawChecks() {
-    sim.checks.forEach((c, n) => {
-      if (Math.abs(c.x - ox) * S > W) return;
-      const y = sim.strips[c.strip].pts[0].y;
-      const done = n < sim.checkNo;
-      const color = done ? pal.a : pal.b;
-      e2.lineCap = 'round';
-      e2.beginPath();
-      e2.moveTo(X(c.x), Y(y));
-      e2.lineTo(X(c.x), Y(y + 4.6));
-      e2.strokeStyle = '#ffffff';
-      e2.lineWidth = 0.14 * S;
-      e2.stroke();
-      const w = Math.sin(clock * 6 + n) * 0.18;
-      e2.beginPath();
-      e2.moveTo(X(c.x), Y(y + 4.6));
-      e2.lineTo(X(c.x + 2.3), Y(y + 3.9 + w));
-      e2.lineTo(X(c.x), Y(y + 3.1));
-      e2.closePath();
-      e2.fillStyle = alpha(color, done ? 0.9 : 0.4);
-      e2.fill();
-      e2.strokeStyle = color;
-      e2.lineWidth = 0.1 * S;
-      e2.stroke();
-    });
-  }
   function drawGate() {
-    drawChecks();
     if (!sim.level) return;
     const x = sim.goal;
     if (Math.abs(x - ox) * S > W) return;
@@ -1111,7 +1056,7 @@
     }
   }
   // Schilder vor Stellen, die eine andere Fahrweise verlangen
-  const SIGNS = { insel: 'Gas weg', platte: 'Vollgas', katapult: 'Salto drehen' };
+  const SIGNS = { katapult: 'Salto drehen' };
   function drawSigns(left, right) {
     M.textAlign = 'center';
     M.font = `italic 800 ${Math.max(15, 0.95 * S)}px Saira, "Avenir Next", sans-serif`;
@@ -1168,7 +1113,7 @@
     for (const st of seen) if (!st.slab) drawBlock(st);
     drawGate();
     drawSaws(left, right);
-    drawPaths(left, right);
+    drawZones(left, right);
     drawSpikes(left, right);
     for (const st of seen) if (st.slab || st.boost) drawSlab(st, lw);
     for (const st of seen) if (!st.slab && !st.boost) drawTrack(st, lw);

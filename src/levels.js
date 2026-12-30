@@ -1,4 +1,5 @@
-// 100 Level aus Abschnitten. Ein Buchstabe = ein Baustein aus sim.js:
+// 100 Level mit fester Auswahl an Abschnitten. Nur die Reihenfolge wird bei jedem
+// Öffnen neu gemischt. Ein Zeichen = ein Abschnitt aus sim.js:
 // H Hügel  G Lücke  Z Stufen  L offener Looping  O Bögen in der Luft
 // U Kette aus drei Halbkreisen  E drehende Schalen  Y große Schüssel
 // J Kletterkurven  M Kippbalken  F Sägen-Kreisel  X Drehring  Q Sägen  V steile Kurve mit Drehbalken  N Stachelschacht
@@ -6,186 +7,135 @@
 // K Klappstraße  T Turbosprung  C Katapult (Salto nötig)  P Bruchplatten
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
 // Weichen: 4 gerade  5 gebogen  6 doppelt   7 lange Kippbahn unter Sägen   8 zwei steile Bögen
-// a-z und α-ω: 50 Abschnitte aus Drehteilen und Bögen, siehe drehteile.js
-// | Kontrollpunkt
+// Alle anderen Zeichen stehen für die Abschnitte in drehteile.js.
+// Die Auswahl stellt test/auswahl.mjs zusammen: Ein Abschnitt kommt meist frühestens zehn Level später wieder.
 //
-// Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder
-// hinter jeden. Bei jedem neuen Start werden Auswahl und Reihenfolge gelost.
+// Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder hinter jeden.
 {
-  const SECTIONS = [
-    'HZL', 'GEZ', 'ZHX', 'LGZ', 'XEG', 'EHL', 'UGZ', 'LUH', 'EXU', 'ZUE',
-    'OHZ', 'LOE', 'XOU', 'UOG', 'QEL', 'ZQU', 'OQE', 'LYQ', 'YHO', 'XYE',
-    'UYG', 'VLE', 'HVO', 'QVU', 'XVY', 'FZE', 'UFL', 'OFG', 'YFX', 'JGE',
-    'UJO', 'XJY', 'LJF', 'NEH', 'ZNU', 'ONX', 'VNQ', 'FNJ', 'JNL', 'MUZ',
-    'EMO', 'YML', 'FMX', 'NMJ', 'TLO', 'UTE', 'ZTQ', 'NTM', 'JTF', 'CLE',
-    'OCX', 'QCU', 'YCM', 'FCJ', 'PUG', 'ZPE', 'NPT', 'JPL', 'RLO', 'QRU',
-    'VRN', 'MRY', 'ALE', 'OAQ', 'NAC', 'FAU', 'WUO', 'ZWY', 'JWL', 'SLE',
-    'QSO', 'USF', 'YSN', 'DLO', 'UDQ', 'NDA', 'MDJ', 'ILU', 'ZIY', 'FIE',
-    'OZN', 'QOZ', 'JOF', 'YEU', 'MEQ', 'SZO', 'UZJ', 'NYF', 'EFO', 'IMJ',
-    'DYE', 'RFU', 'TYA', 'WFN',
-    'FZN', 'NIZ', 'ZFO', 'NFI', 'IZF', 'ONZ', 'YNF', 'OFN', 'ZIO', 'FIU',
-    'KUZ', 'OKE', 'YKJ', 'NKX',
-    // Mit Tempo-Abschnitten
-    'E3Z', 'U3G', 'O3X', 'Z3L', 'Y3E', 'F3U', 'Z2O', 'E2J', 'U2Y', 'J2F', 'BZU', 'EBO',
-    'JBE', 'UBM', 'FB3', '1UZ', 'O1E', 'Y1J', '1MB', 'T13', '2N1', 'AB2', 'S3D', 'I2B',
-    // Weichen und Kippbahn
-    'G8Z', '4HZ', '7HO', '8Z4', 'E5G', '687', 'U7L', '5X8', 'Y64', 'J7M', '8F6', 'O47', 'N58', '6T7',
+  const KEYS = [
+    '乁乯乎买乶乏争为',
+    'K7乩A亂H4亄',
+    '临主乽R亇VU乜',
+    'dij乪乱Z九丿',
+    '乭丳乺Wf乿乾Y',
+    '举乻nD乞乬乇T',
+    'hS乷丷乐b丽义',
+    's乛乂丹αwo乚',
+    '乡乲乧F乃θσ串x',
+    'a乘亁乀c乕κ久乨',
+    'XJω5δ乓E乴ε',
+    '乢φQ乊亅乩乤Lt',
+    'g2γ乮丼乳乸l1',
+    '亀π买乍G么βρ也',
+    'POkψ乒乫ζ亄乆',
+    '乄λpι6之乼乔ξ',
+    'N临m乧习乖丽χY',
+    '亃乙uy丵8M乣乽',
+    'q乚nv丸乹η主乵',
+    '丶νUμBCτ举乌',
+    '3丹乪乥乾乜X乓υ',
+    'zοe乺乶ε乤丳7',
+    '乲亇κSθ乸予了亂乡',
+    '乑h乘乮乏δ丿GJ乐',
+    'V书串乳乇丼aFl乆',
+    'Q乱xξ乬乗为iA乃',
+    'IχbNL丷m61W',
+    '乊HD乔α乕fr争λ',
+    'ρ习kP乹yBγvφ',
+    '乛sE乽亃ζ乌亅乤乷',
+    '乜乧q主2丽n乯乙乪',
+    '乭乥π乍也ο久临ωτ',
+    '丵乂乨jwY了乴书乾',
+    '予K乎t举ZIG乻亀',
+    '乲乵亄乓3乫lS之乳',
+    'Q亂乞oιξ乣乖乿乀',
+    'R么U7九C乐Tm亇乏',
+    'κ乑乒乇串u丹a丶z争',
+    'p乃乹γυ乢rk乄乊M',
+    'μeθν5αN乌乥gc',
+    'ρψd乜nO丸DIB乛',
+    'Jο乼丼qv丽F乔σ乬',
+    'wY3乴乙了8V乺乷η',
+    'fω丿φ乪乘亅ζj书亁',
+    '乶乧乚E乎stiZ义乲',
+    '4H丳乣亄ξ乱oP乨Q',
+    'ε乏也m乥乍乸2S乻U',
+    'β亀lh争W乫乤BI亂',
+    '丶1临予乑λk乆rκC',
+    'L3N乊乌aα举c乿u',
+    '7乗Ap乵书e么乐γK乡',
+    'ο乹ψvμ乖亇乔习M乮乧',
+    'YV乷丹乜乭丽乴ρ乨亃乙',
+    '串乪乁ω久乛乺乥χζ丿φ',
+    '丵乳υ乲tiθ丸IGw6',
+    'BgQJZ乇九yξ了δE',
+    'S也乶bUO乣乍q亄乯乤',
+    '乩σn丼买丳书义乎之乏m',
+    '乑乄r乧ιlo乬1k乫乃',
+    '亂κα乞乌乊λ2T乱4乒',
+    '乨Rp乥a乗η争乡乵8u',
+    'jeοIAd乂乔Cπ习M',
+    '3乜丽举乹z乴Yx乢丹h',
+    '么乙丿乚ζ亇φPγ予B乺',
+    'τG乘丸ωμ书s乛乲7亁临',
+    'DLυθZ乽QHg乤乧yξ',
+    'ρvE亄U1乸丵亅5乭乳乮',
+    '乏q主为丳t乪丶乐J乥ψm',
+    '乑I乬乨b乍k乆6乫βl乶',
+    '乌Vλι乖δ久K乃亂乇3义',
+    '丷B乡rαν九乊争W乣pσ',
+    '丼乱乓C乗乩a买书οuAe',
+    'M也乜o丽z乁乧乀cχYκ',
+    'RX2乙丹乺ζ亇SOγNφ',
+    '临T乛j乴丿乥乲τi乘ω乢',
+    '乻乤Z么GI7ξ4y乨εQ',
+    'DυE3乸vπ乕ρ丵U5亁',
+    '乮F乵乼丶m乄举θBq1丳',
+    '乏μ乹w书乂x主乽乍k乫予丸',
+    '乳之n乌亅乧乃dβλbδι乖',
+    'hp2f乡乞乇乷乊争r乒乐了',
+    '乣ο乥αl亃u乪tH乱乚J乔',
+    'YIνzκKχ也买丽义MPC',
+    'φXγζ乎W乨亂乾eSAN亄',
+    'η乴BO乲乬ωj3为丷临乁丿',
+    'GZQξ乢乓乤乙R8书么τL',
+    'g丵4υ乆E乧7o丹cUVρ',
+    '乮亀乭丶1乛θ乀久mv乩乜乺',
+    '乫乍乑x乵乏乕ak乶乥丸σ6',
+    'qδ习ι乂乯乌λ乿乃I乸D举',
+    '5乞r乡丳乐πw争乨snF乊',
+    'ο乣B之乇乱fα3乗乼t乔u',
+    'YMχ九乖κ主丽J书乳予νP亅',
+    'ψζ乧亂γφ乻亇μ乹d丼Np乚',
+    '1T也乁亁SXηA丿ω乴乲乾e',
+    '乥么ι7丷乮乃οBGξR乊Z乤',
+    'I亅乙τ乌ρQEqk5乕争αY',
+    'NUl乏乩hrmvγa乱乨κ乧',
+    'ωλn乡χζ乴书V亁M乍丿乫d',
+    'Bιοeu乭乊w乲ξ义乥乇D3',
   ];
-  // Ab welchem Level (von 0 gezählt) ein Baustein vorkommt
-  const FROM = { 8: 2, 4: 3, 7: 4, 5: 6, 6: 8, 3: 7, 2: 10, B: 12, 1: 15, H: 0, G: 0, Z: 0, L: 0, X: 0, E: 0, U: 0, O: 1, Q: 5, Y: 2, V: 8, K: 9, F: 10, J: 12, N: 14, M: 16, T: 18, C: 20, P: 22, R: 24, A: 26, W: 28, S: 30, D: 32, I: 34 };
-  // Gemessene Sturzquote je Baustein bei Schwierigkeit 0, 0.2 … 1.2
-  // (node test/bot.mjs risiko). Danach wird die Auswahl abgestimmt.
-  const RISK = {
-    7: [0, 0, 0, 0.03, 0.06, 0.06, 0.06],
-    V: [0, 0, 0, 0, 0, 0, 0],
-    B: [0.02, 0.05, 0.15, 0.18, 0.25, 0.35, 0.4],
-    1: [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.15],
-    2: [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.15],
-    3: [0.03, 0.05, 0.06, 0.08, 0.1, 0.12, 0.17],
-    G: [0, 0, 0.03, 0.03, 0.03, 0.04, 0.05],
-    Z: [0, 0, 0, 0, 0.03, 0.03, 0.05],
-    O: [0, 0, 0, 0.02, 0.03, 0.05, 0.1],
-    E: [0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.2],
-    U: [0, 0, 0.05, 0.12, 0.13, 0.18, 0.18],
-    Y: [0, 0, 0.13, 0.17, 0.27, 0.4, 0.45],
-    J: [0, 0, 0, 0, 0, 0, 0],
-    M: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
-    F: [0, 0, 0, 0, 0.03, 0.05, 0.05],
-    Q: [0, 0, 0.1, 0.07, 0.07, 0.13, 0.17],
-    N: [0, 0, 0, 0, 0.05, 0.2, 0.25],
-    T: [0, 0, 0, 0, 0, 0, 0],
-    A: [0, 0, 0, 0.03, 0.04, 0.07, 0.14],
-    S: [0, 0, 0.03, 0.04, 0.09, 0.1, 0.1],
-    D: [0, 0.01, 0.03, 0.12, 0.2, 0.2, 0.2],
-    I: [0.2, 0.22, 0.25, 0.28, 0.33, 0.4, 0.4],
-    // Drehteil-Abschnitte
-    a: [0, 0, 0, 0.03, 0.1, 0.12, 0.15],
-    b: [0, 0, 0, 0.01, 0.03, 0.15, 0.25],
-    c: [0, 0, 0, 0, 0, 0, 0],
-    d: [0, 0, 0, 0, 0, 0.07, 0.15],
-    e: [0, 0, 0, 0.03, 0.1, 0.1, 0.1],
-    f: [0, 0, 0, 0, 0, 0, 0],
-    g: [0, 0, 0, 0, 0, 0, 0],
-    h: [0, 0, 0, 0, 0, 0, 0],
-    i: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    j: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    k: [0, 0.01, 0.03, 0.03, 0.03, 0.17, 0.3],
-    l: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
-    m: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    n: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
-    o: [0, 0, 0, 0, 0, 0, 0],
-    p: [0, 0.01, 0.03, 0.08, 0.1, 0.1, 0.1],
-    q: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    r: [0, 0, 0, 0, 0, 0.03, 0.1],
-    s: [0, 0, 0, 0, 0, 0, 0],
-    t: [0, 0, 0, 0.03, 0.1, 0.17, 0.25],
-    u: [0.03, 0.03, 0.03, 0.07, 0.15, 0.17, 0.2],
-    v: [0.03, 0.03, 0.03, 0.03, 0.03, 0.12, 0.25],
-    w: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
-    x: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
-    y: [0, 0, 0, 0, 0, 0, 0],
-    z: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    α: [0.03, 0.03, 0.03, 0.1, 0.15, 0.15, 0.15],
-    β: [0, 0, 0, 0.01, 0.03, 0.03, 0.03],
-    γ: [0.03, 0.03, 0.03, 0.1, 0.15, 0.3, 0.45],
-    δ: [0, 0, 0, 0.01, 0.03, 0.23, 0.4],
-    ε: [0, 0, 0, 0, 0, 0, 0],
-    ζ: [0, 0, 0, 0.07, 0.15, 0.2, 0.25],
-    η: [0, 0, 0, 0.03, 0.1, 0.15, 0.2],
-    θ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.1, 0.15],
-    ι: [0.03, 0.03, 0.03, 0.15, 0.25, 0.33, 0.4],
-    κ: [0, 0.01, 0.03, 0.12, 0.2, 0.28, 0.35],
-    λ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.08, 0.1],
-    μ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    ν: [0, 0.01, 0.03, 0.03, 0.03, 0.03, 0.03],
-    ξ: [0.03, 0.03, 0.03, 0.1, 0.2, 0.33, 0.45],
-    ο: [0.1, 0.1, 0.1, 0.2, 0.35, 0.42, 0.5],
-    π: [0, 0, 0, 0, 0, 0, 0],
-    ρ: [0.03, 0.03, 0.03, 0.03, 0.1, 0.25, 0.4],
-    σ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-    τ: [0.03, 0.03, 0.03, 0.03, 0.03, 0.1, 0.2],
-    υ: [0, 0, 0, 0.07, 0.15, 0.15, 0.15],
-    φ: [0, 0.01, 0.03, 0.03, 0.03, 0.08, 0.1],
-    χ: [0, 0.07, 0.15, 0.15, 0.15, 0.22, 0.35],
-    ψ: [0, 0, 0, 0, 0, 0, 0],
-    ω: [0.03, 0.1, 0.15, 0.2, 0.25, 0.33, 0.4],
-    C: [0.01, 0.02, 0.03, 0.03, 0.03, 0.03, 0.03],
-  };
-  // Von Natur aus kniffliger als die reine Quote zeigt: neue Handgriffe
-  const BASE = { 4: 0.03, 5: 0.04, 6: 0.05, 7: 0.03, 8: 0.03, B: 0.03, 1: 0.03, 2: 0.03, 3: 0.03, E: 0.02, U: 0.03, Y: 0.03, J: 0.03, M: 0.03, F: 0.04, H: 0, G: 0.01, Z: 0.02, L: 0.02, X: 0.01, O: 0.03, Q: 0.03, V: 0.02, N: 0.03, K: 0.01, T: 0.02, C: 0.06, P: 0.03, R: 0.02, A: 0.03, W: 0.03, S: 0.03, D: 0.03, I: 0.05 };
-
-  function risk(key, d) {
-    const q = RISK[key];
-    if (!q) return BASE[key];
-    const u = Math.min(5.999, d * 5);
-    const i = Math.floor(u);
-    return BASE[key] + q[i] + (q[i + 1] - q[i]) * (u - i);
-  }
-  const danger = (track, d) => [...track].reduce((s, k) => s + (k === '|' ? 0 : risk(k, d)), 0);
-
-  // Die 50 Drehteil-Abschnitte kommen ab Level 3 nach und nach dazu, jeder in zwei
-  // Mischungen: einmal mit einem alten Baustein, einmal mit einem anderen Drehteil.
-  const RIDES = globalThis.RiderRides;
-  const OLD = 'HGZLXOGLQZYVXFJN';
-  RIDES.forEach((q, i) => {
-    FROM[q.key] = 2 + i;
-    BASE[q.key] = 0.02 + 0.01 * q.parts.length;
-    SECTIONS.push(q.key + OLD[i % 16] + OLD[(i * 5 + 3) % 16], OLD[(i * 7 + 6) % 16] + q.key + RIDES[(i * 3 + 25) % 50 === i ? i - 1 : Math.floor(i * 0.6)].key);
-  });
-
-  const COUNT = 100;
-  const LEVELS = Array.from({ length: COUNT }, (_, n) => {
-    const t = n / (COUNT - 1);
+  const LEVELS = KEYS.map((keys, n) => {
+    const t = n / (KEYS.length - 1);
     return {
       name: ['Neonstadt', 'Glutschlucht', 'Kristallhöhle', 'Orbit'][Math.floor(n / 25)],
       world: Math.floor(n / 25),
-      d: 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65), // steigt früh und wird dann flacher
-      parts: 3 + Math.round(t * 4),
-      sections: SECTIONS.filter((s) => [...s].every((k) => FROM[k] <= n)),
-      // Weniger Kontrollpunkte gegen Ende
-      keep: 1 - 0.65 * Math.max(0, 2 * t - 1),
-      target: 0.1 + 3 * t + 3.4 * t ** 2.5,
+      d: Math.min(1, 0.04 + 0.92 * t ** 0.5 + 0.6 * Math.max(0, t - 0.65)), // steigt früh und wird dann flacher
+      seed: 1000 + n, // bestimmt die feste Gestalt der Abschnitte
+      keys,
     };
   });
 
-  // Zählt gleiche Bausteine, die weniger als sechs Plätze auseinanderliegen
-  function repeats(all) {
-    let n = 0;
-    for (let i = 1; i < all.length; i++) {
-      for (let k = Math.max(0, i - 5); k < i; k++) if (all[k] === all[i]) n += i - k < 3 ? 2 : 1;
+  // Mischt die Reihenfolge der Abschnitte von Level i.
+  LEVELS.draw = (i, seed) => {
+    const keys = [...LEVELS[i].keys];
+    let b = (seed >>> 0) % 2147483646 + 1;
+    const next = () => (b = (b * 48271) % 2147483647) / 2147483647;
+    next();
+    for (let k = keys.length - 1; k > 0; k--) {
+      const m = Math.floor(next() * (k + 1));
+      [keys[k], keys[m]] = [keys[m], keys[k]];
     }
-    return n;
-  }
-
-  // Lost eine Strecke für Level i aus: 80 Vorschläge, der passendste gewinnt.
-  function draw(i, seed) {
-    const l = LEVELS[i];
-    let a = (seed >>> 0) % 2147483646 + 1;
-    const rand = () => (a = (a * 48271) % 2147483647) / 2147483647;
-    rand();
-    let best = null;
-    for (let k = 0; k < 80; k++) {
-      const list = [];
-      while (list.length < l.parts) {
-        const s = l.sections[Math.floor(rand() * l.sections.length)];
-        if (l.sections.length <= l.parts || !list.includes(s)) list.push(s);
-      }
-      // Passt die Schwierigkeit, und wiederholt sich möglichst wenig?
-      const all = list.join('');
-      const off = Math.abs(danger(all, l.d) - l.target) / l.target + 0.08 * repeats(all) + 0.6 * (list.length - new Set(list).size)
-        // In der zweiten Hälfte soll Dauergas nie reichen
-        + (i >= 45 && !/[B123I]/.test(all) ? 0.6 : 0);
-      if (!best || off < best.off) best = { off, list };
-    }
-    const checks = Math.max(2, Math.round((l.parts - 1) * l.keep));
-    let track = best.list[0];
-    for (let k = 1; k < l.parts; k++) {
-      const at = Math.floor((k * checks) / (l.parts - 1)) > Math.floor(((k - 1) * checks) / (l.parts - 1));
-      track += (at ? '|' : '') + best.list[k];
-    }
-    return { ...l, track, seed, danger: danger(track, l.d) };
-  }
-
+    return { ...LEVELS[i], track: keys.join('') };
+  };
   globalThis.RiderLevels = LEVELS;
-  LEVELS.draw = draw;
 }

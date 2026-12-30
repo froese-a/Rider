@@ -1,11 +1,10 @@
 // Testfahrer: prüft, ob Level und zufällige Strecken schaffbar sind.
-// Aufruf: node test/bot.mjs level [von] [bis] [Auslosungen]
-//         node test/bot.mjs risiko [Kürzel] [genau]   Sturzquote je Baustein und Schwierigkeit
-//         node test/bot.mjs mensch [von] [bis] Stürze je Level mit ungenauem Fahrer
+// Aufruf: node test/bot.mjs level [von] [bis]          jeder Abschnitt jedes Levels einzeln, dazu eine ganze Fahrt
+//         node test/bot.mjs risiko [Zeichen] [genau]   Sturzquote je Abschnitt und Schwierigkeit
+//         node test/bot.mjs mensch [von] [bis]         Versuche je Level mit ungenauem Fahrer
 //         node test/bot.mjs endlos [Fahrweise] [Runden] [Sekunden]
-// "gut" plant voraus und muss durchkommen. "vollgas" hält am Boden immer und
-// tut in der Luft nichts; ab Level 50 darf er
-// nicht mehr durchkommen.
+// Es gibt keine Kontrollpunkte. Schaffbar heißt deshalb: Jeder Abschnitt ist für sich schaffbar,
+// auch wenn man langsam oder mit Höchsttempo ankommt.
 import '../src/drehteile.js';
 import '../src/sim.js';
 import '../src/levels.js';
@@ -74,18 +73,13 @@ function guess(sim) {
 }
 
 // steady: hält außerhalb der Tempo-Abschnitte ein gleichmäßiges Tempo
-function ride(sim, style, secs = 150, saves = null, until = Infinity, human = false, steady = 0) {
-  let seen = sim.checkNo;
+function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity) {
   let left = 0;
   let coast = 0;
   let pace = 99;
   let was = true;
   let k = 0;
-  while (!sim.dead && !sim.won && sim.t < secs && sim.checkNo < until) {
-    if (saves && sim.checkNo > seen) {
-      seen = sim.checkNo;
-      saves.push({ retry: sim.retry.bind({ saved: sim.saved }), checkNo: seen });
-    }
+  while (!sim.dead && !sim.won && sim.t < secs && !(sim.b.x > stop && sim.b.ground)) {
     const b = sim.b;
     let hold;
     if (style === 'vollgas') hold = b.ground;
@@ -125,73 +119,59 @@ function ride(sim, style, secs = 150, saves = null, until = Infinity, human = fa
 
 const [what = 'level', a, b, c] = process.argv.slice(2);
 if (what === 'level') {
-  const draws = +(c || 1); // so viele Auslosungen je Level
-  for (let k = 0; k < (+(b || LEVELS.length) - +(a || 1) + 1) * draws; k++) {
-    const i = +(a || 1) + Math.floor(k / draws);
-    const level = LEVELS.draw(i - 1, 1000 + k * 7919 + i);
-    const saves = [];
-    // Schafft ein Fahrer den Weg vom Stand c bis zum nächsten Kontrollpunkt?
-    // Erst der genaue, dann abwechselnd ungenau und genau, bis zu 25 Mal.
-    const reach = (make) => {
-      for (let n = 0; n < 26; n++) {
-        const s = make(n);
-        const r = ride(s, 'perfekt', 400 + s.t, null, s.checkNo + 1, n % 2 === 1, n % 3 === 2 ? 14 + (n % 7) : 0);
-        if (!r.sim.dead && (r.sim.won || r.sim.checkNo > saves.length)) return { ...r, tries: n + 1 };
+  for (let i = +(a || 1); i <= +(b || LEVELS.length); i++) {
+    const L = LEVELS[i - 1];
+    const bad = [];
+    let most = 1;
+    for (const key of L.keys) {
+      // Mit welchem Tempo kommt man an? Langsam aus dem Stand oder mit Höchsttempo.
+      for (const v of [8, 22]) {
+        const level = { ...L, track: key };
+        let n = 0;
+        for (; n < 40; n++) {
+          const sim = new Sim(1, { level });
+          sim.b.v = v;
+          if (ride(sim, 'perfekt', 60, n % 2 === 1, n % 3 === 2 ? 11 + (n % 12) : 0).sim.won) break;
+        }
+        most = Math.max(most, n + 1);
+        if (n === 40) bad.push(key + '@' + v);
       }
-      return null;
-    };
-    let p = reach(() => new Sim(1, { level }));
-    let most = p ? p.tries : 99;
-    let bad = 0;
-    while (p && !p.sim.won) {
-      saves.push(p.sim.saved);
-      const from = p.sim;
-      p = reach(() => from.retry());
-      if (!p) bad = saves.length;
-      most = Math.max(most, p ? p.tries : 99);
     }
-    p ||= { sim: saves.at(-1) || new Sim(1, { level }), where: '' };
-    const v = ride(new Sim(1, { level }), 'vollgas', 400);
-    const ok = p.sim.won && saves.length === p.sim.checks.length && (i < 50 || !v.sim.won);
-    if (!ok) process.exitCode = 1;
-    const how = (r) => (r.sim.won ? 'Ziel' : (r.sim.dead || 'Zeit') + '@' + r.where + ' ' + Math.round((100 * r.sim.b.x) / r.sim.goal) + ' %');
-    console.log(ok ? 'ok    ' : 'FEHLER', String(i).padStart(2), level.track.padEnd(34), p.sim.t.toFixed(0) + ' s',
-      '| Kontrollpunkte', saves.length + '/' + p.sim.checks.length, bad ? 'unschaffbar ab ' + bad + ' (' + p.sim.dead + ')' : 'höchstens ' + most + ' Versuche',
-      '| Steine', p.sim.gemsGot + '/' + p.sim.gems.length, '| vollgas:', how(v));
+    const full = ride(new Sim(1, { level: LEVELS.draw(i - 1, 1) }), 'vollgas', 600).sim;
+    if (bad.length || (i >= 45 && full.won)) process.exitCode = 1;
+    console.log(bad.length || (i >= 45 && full.won) ? 'FEHLER' : 'ok    ', String(i).padStart(3), L.keys, bad.length ? 'unschaffbar: ' + bad.join(' ') : 'höchstens ' + most + ' Versuche', '| Vollgas:', full.won ? 'Ziel' : Math.round((100 * full.b.x) / full.goal) + ' %');
   }
 } else if (what === 'risiko') {
-  const exact = b === 'genau'; // genauer Fahrer: Was er nicht schafft, ist unfair
-  const keys = a || 'HGZOQVNXLKPRAWTCSDI';
-  const N = +(c || 60);
-  for (const key of keys) {
-    const out = [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2].map((d) => {
+  const exact = b === 'genau';
+  const N = +(c || 16);
+  for (const key of a || LEVELS.map((l) => l.keys).join('')) {
+    const out = [0, 0.4, 0.8, 1].map((d) => {
       let dead = 0;
       for (let i = 0; i < N; i++) {
-        const sim = new Sim(1, { level: { track: 'H' + key + 'H', d, seed: 100 + i } });
-        if (!ride(sim, 'perfekt', 45, null, Infinity, !exact).sim.won) dead++;
+        const sim = new Sim(1, { level: { track: key, d, seed: 100 + i } });
+        sim.b.v = 8 + (i % 3) * 7;
+        if (!ride(sim, 'perfekt', 60, !exact).sim.won) dead++;
       }
-      return dead / N;
+      return Math.round((100 * dead) / N);
     });
-    console.log(`    ${key}: [${out.map((v) => +v.toFixed(2)).join(', ')}],`);
+    console.log(`${key} ${out.join(' ')}`);
   }
 } else if (what === 'mensch') {
   for (let i = +(a || 1); i <= +(b || LEVELS.length); i++) {
-    const rounds = 3;
     let falls = 0;
     let time = 0;
+    let far = 0;
+    let wins = 0;
+    const rounds = +(c || 12);
     for (let n = 0; n < rounds; n++) {
-      const level = LEVELS.draw(i - 1, 77 + n * 1009 + i);
-      let sim = new Sim(1, { level });
-      for (let tries = 0; tries < 60; tries++) {
-        const from = sim.t;
-        sim = ride(sim, 'perfekt', 1e4, null, Infinity, true).sim;
-        time += sim.t - from;
-        if (sim.won) break;
-        falls++;
-        sim = sim.retry() || new Sim(1, { level });
-      }
+      const sim = ride(new Sim(1, { level: LEVELS.draw(i - 1, n + 1) }), 'perfekt', 1e4, true).sim;
+      if (sim.won) {
+        wins++;
+        time += sim.t;
+      } else falls++;
+      far += Math.min(1, sim.b.x / sim.goal);
     }
-    console.log(String(i).padStart(3), 'Stürze', (falls / rounds).toFixed(1), 'Fahrzeit', (time / rounds).toFixed(0) + ' s');
+    console.log(String(i).padStart(3), 'geschafft', wins + '/' + rounds, '| im Schnitt bis', Math.round((100 * far) / rounds) + ' %', '| Fahrzeit', wins ? (time / wins).toFixed(0) + ' s' : '-');
   }
 } else {
   const style = a || 'flips';
