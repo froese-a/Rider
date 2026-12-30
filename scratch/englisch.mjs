@@ -26,4 +26,4 @@ export function name(w) {
   return w;
 }
 // Ersetzt Namen im Quelltext, lässt Texte in Anführungszeichen stehen und Kommentare unberührt (bis auf genannte Listen).
-export const englisch = (src) => src.replace(/\/\/.*$|"[^"\n]*"|[A-Za-z_]\w*/gm, (w) => (w[0] === '"' ? w : w.startsWith('//') ? w.replace(/Bst_/g, 'Section_') : name(w)));
+export const englisch = (src) => src.replace(/\/\/.*$|"[^"\n]*"|[A-Za-z_]\w*/gm, (w) => (w[0] === '"' ? w : w.startsWith('//') ? w.replace(/"Bst_..."/g, "Section_...").replace(/\b[ADGJLRTVWZ][akhwxy]\b/g, name) : name(w)));

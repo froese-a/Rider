@@ -119,7 +119,7 @@ const Sicht_x0 = [];
 const Sicht_x1 = [];
 const Reihe = [];
 
-// ===== Level bauen =====
+// ===== Building the level =====
 // Adds section n (see the lists "Bst_...") to the end of the track.
 function baue(n) {
   let i = 0;
@@ -256,7 +256,7 @@ function an_den_start() {
   mx = cx;
 }
 
-// ===== Fahrbahn =====
+// ===== Track =====
 function drehe_stueck(i, grad) {
   St_ang[i] = grad;
   St_cos[i] = cos(grad);
@@ -399,7 +399,7 @@ function beurteile_tempo(i) {
   if (q > Stk_vhi[n]) { urteil = 1; }
 }
 
-// ===== Bewegliche Teile =====
+// ===== Moving pieces =====
 // Lifts and saws depend on where the bike is, not on the clock. So they are always in the same place when you arrive.
 function bewege_teile() {
   let j = 0;
@@ -583,7 +583,7 @@ function brich_platten(i) {
   }
 }
 
-// ===== Fahren =====
+// ===== Riding =====
 function springe_ab(kante) {
   let art = 0;
   punkt(stueck, s);
