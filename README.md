@@ -45,7 +45,7 @@ bewusst keine. Dafür zoomt die Kamera vorher heraus (`view`), damit man die Ste
 
 Auf den großen Wippen (`waage` und `SCALES` in `src/sim.js`) bleibt man ohne Gas stehen. Die Seite unter dem Motorrad
 sinkt, außen schneller als an der Mitte, und wird zur Rampe. Einen Anschlag gibt es nicht: Ab der passenden Neigung kippt
-sie langsam weiter, und wer zu lange wartet, rutscht hinten hinunter.
+sie langsam weiter, und wer zu lange wartet, rutscht ab, hinten wie vorne.
 
 Plattformen sind von unten fest (`touch(…, true)` in `src/sim.js`). Bei der Landung stürzt man nur auf dem Dach.
 „Perfekt“ ist jede Landung bis 11 Grad neben der Bahn, mit und ohne Salto.

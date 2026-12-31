@@ -468,7 +468,8 @@
     g: { L: 14.5, w: 1, out: 0.52, v: 17 },
   };
   const RAMP = 0.5; // ab hier kippt sie nur noch gemächlich weiter, damit man die Neigung einstellen kann
-  const SLIP = 1.15; // steiler hält sich das Motorrad nicht mehr auf der Wippe
+  const SLIP = 0.95; // steiler hält sich das Motorrad hinten nicht mehr auf der Wippe
+  const GRIP = 0.45; // so steil bergab halten die Bremsen noch voll, danach rutscht es nach vorn ab
   // Legt eine Wippe so hin, dass das Motorrad bei (x, y) auf ihrer linken Seite aufsetzt.
   // Zuerst hängt sie nach rechts. Links wird sie zur Rampe, je länger, desto steiler, ohne Anschlag.
   function scale(p, size, x, y, lead, d, r) {
@@ -1781,7 +1782,7 @@
       if (b.v > vmax) b.v -= (b.v - vmax) * 0.9 * DT;
 
       const { cap, min, brake } = this.strips[b.strip];
-      if (brake && !hold && b.v > 0) b.v = Math.max(0, b.v - brake * DT); // Auf der Wippe bleibt man ohne Gas stehen
+      if (brake && !hold && b.v > 0) b.v = Math.max(0, b.v - brake * clamp(1 - (-m.h - GRIP) / 0.25, 0, 1) * DT); // Auf der Wippe bleibt man ohne Gas stehen
       if (min && b.v > 0 && b.v < min) b.v = Math.min(min, b.v + 60 * DT); // Bögen halten in Schwung
       if (cap && b.v > cap) b.v = Math.max(cap, b.v - 60 * DT);
       b.s += b.v * DT;
