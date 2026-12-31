@@ -14,14 +14,6 @@
   const lite = new URLSearchParams(location.search).has('leicht');
   document.documentElement.classList.toggle('leicht', lite);
 
-  const REASONS = {
-    head: 'Auf dem Dach gelandet',
-    gap: 'In die Tiefe gefallen',
-    loop: 'Im Looping abgerissen',
-    saw: 'In die Säge geraten',
-    spike: 'In die Stacheln geraten',
-    steep: 'Zu senkrecht aufgekommen',
-  };
   const FLIP_NAMES = ['', 'Flip', 'Doppelflip', 'Dreifachflip'];
   const HINTS = ['Halten gibt Gas', 'In der Luft halten: Salto rückwärts', 'Loslassen und auf den Rädern landen'];
   const COLOR_EVERY = 100; // Punkte bis zum Wechsel der Farbwelt im Endlosmodus
@@ -368,7 +360,7 @@
         if (p > (prog[sel.i] || 0)) save('levels', { ...prog, [sel.i]: (prog[sel.i] = p) });
         note = `Level ${sel.i + 1}, ${p} % geschafft`;
       }
-      $('why').textContent = (sim.off && !['head', 'steep'].includes(e.reason) ? (sim.off === 2 ? 'Zu früh von der Waage gefahren' : sim.off < 0 ? 'Zu langsam abgesprungen' : 'Zu schnell abgesprungen') : REASONS[e.reason]);
+      $('why').textContent = ''; // nach einem Sturz steht nur da, wie weit man kam
       $('best').textContent = note;
       $('tap').textContent = 'Tippen für den nächsten Versuch';
       $('hint').textContent = '';

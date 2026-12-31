@@ -19,7 +19,6 @@
     delay: 0.2, // Sekunden nach dem Absprung, bevor die Drehung beginnt
   };
   const PERFECT = 11 * DEG;
-  const STEEP = 70 * DEG; // steiler darf man nicht aufkommen
   const UNDER = 0.35; // so weit unter der Fahrlinie ist eine Plattform fest
   const LAND_BOOST = 3;
   const TURBO = 29;
@@ -1276,7 +1275,6 @@
       this.t = 0;
       this.mx = 0; // Position, an der die Bewegungen hängen, und ihr Tempo
       this.mv = 0;
-      this.off = 0; // Tempo beim letzten Absprung: -1 zu langsam, 1 zu schnell
       this.score = 0;
       this.mult = 1;
       this.nextPiece = 1;
@@ -1435,16 +1433,6 @@
       const b = this.b;
       b.x = b.cx + Math.sin(b.a) * CG;
       b.y = b.cy - Math.cos(b.a) * CG;
-    }
-
-    // Passt das Tempo zur Vorgabe des Stücks? -1 zu langsam, 0 richtig, 1 zu schnell.
-    // Rechnet ein, was der Anstieg bis zur Kante noch kostet.
-    pacing(st) {
-      const b = this.b;
-      const edge = st.tempo[2] ?? st.pts[st.pts.length - 1].y;
-      const rise = Math.max(0, edge - b.y);
-      const v = Math.sqrt(Math.max(0, b.v * b.v - 2 * this.tune.gravity * rise));
-      return v < st.tempo[0] ? -1 : v > st.tempo[1] ? 1 : 0;
     }
 
     emit(type, data) {
@@ -1707,9 +1695,6 @@
       const st = this.strips[b.strip];
       // Die Wippe schiebt nicht mit, sonst drückt sie den Fahrer in die Lücke.
       const sv = st.gone || (st.mv && ['see', 'scale', 'turn'].includes(st.mv.type)) ? { x: 0, y: 0 } : this.velAt(st, m.x, m.y);
-      // Merkt sich, ob das Tempo gepasst hat; nach einem Sturz steht der Grund da.
-      if (st.mv && st.mv.type === 'scale') this.off = st.ang < st.mv.top * 0.6 ? 2 : 0;
-      else this.off = st.tempo ? (st.gone ? -1 : this.pacing(st)) : 0;
       b.ground = false;
       b.vx = Math.cos(m.h) * b.v + sv.x;
       b.vy = Math.sin(m.h) * b.v + sv.y;
@@ -1982,15 +1967,11 @@
       const vx = b.vx - sv.x;
       const vy = b.vy - sv.y;
       const diff = wrap(b.a - q.h);
-      if (Math.abs(diff) > STEEP) {
-        this.crash('steep');
-        return;
-      }
-      // Berührt ein Rad zuerst, richtet sich das Motorrad auf. Stürzen kann es
-      // auf dem Dach (siehe stepAir) oder fast senkrecht auf einem Rad.
+      // Berührt ein Rad zuerst, richtet sich das Motorrad auf, auch wenn es steil aufkommt.
+      // Stürzen kann es nur auf dem Dach (siehe stepAir).
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
-      const perfect = flips > 0 && Math.abs(diff) <= PERFECT; // ohne Salto legt sich das Motorrad von selbst an
+      const perfect = counts && Math.abs(diff) <= PERFECT; // auch ohne Salto
       const impact = Math.abs(-vx * Math.sin(q.h) + vy * Math.cos(q.h));
       const along = vx * Math.cos(q.h) + vy * Math.sin(q.h);
       b.ground = true;

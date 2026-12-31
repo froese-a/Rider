@@ -49,6 +49,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #stop h2 { font-size: 52px; text-shadow: 0 0 26px var(--a); }
 #end { padding-top: 172px; }
 #why { font-size: 30px; line-height: 1.1; text-shadow: 0 2px 14px #000; }
+#why:empty { display: none; }
 #best { margin-top: 8px; font-size: 18px; text-shadow: 0 2px 8px #000; }
 #tap { font-weight: 700; font-size: 19px; text-align: center; text-shadow: 0 2px 8px #000; }
 dialog {
