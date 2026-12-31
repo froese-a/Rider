@@ -18,7 +18,7 @@ Abhängigkeiten: `index.html` öffnen.
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
 | `src/drehteile.js` | 150 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen, Wippen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
-| `src/maschinen.js` | 25 Maschinen mit eigener Steuerung (Seil, Drehkanone, Planeten, Rakete …) und die Ketten daraus, reine Rechnung |
+| `src/maschinen.js` | 24 Maschinen mit eigener Steuerung (Seil, Drehkanone, Planeten, Rakete …) und die Ketten daraus, reine Rechnung |
 | `src/geraete.js` | Aussehen der Maschinen |
 | `src/abschnitte.js` | Die Fahrten und die 450 Maschinenketten der Level, geschrieben von `test/auswahl.mjs` |
 | `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |

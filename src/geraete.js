@@ -140,12 +140,6 @@
       for (const s of [1, 0.7]) g.L(turn(p.x, p.y, p.a, [[0.5, 0.1], [-0.5, 1.5 * s + f], [-1.7, 1.9 * s + f * 2], [-0.8, 0.2]]), s === 1 ? GREEN : WHITE, 0.12, true);
       if (p.hold) g.F(turn(p.x, p.y, p.a - 0.9, [[-0.7, 0.35], [-2.6 - Math.random(), 0], [-0.7, -0.35]]), '#ffb32e', 0.9);
     },
-    welle(D, g, p) {
-      if (!p.on) return;
-      const q = turn(p.x, p.y, p.a, [[1.9, 0], [-1.3, 1.1], [-0.7, 0], [-1.3, -1.1]]);
-      g.F(q, GREEN, 0.25);
-      g.L(q, GREEN, 0.14, true);
-    },
     tauchen(D, g, p) {
       const y = D.y - 0.2;
       const top = [];

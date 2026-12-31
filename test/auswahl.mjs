@@ -27,7 +27,7 @@ if (process.argv[2] === 'pruefe') {
 }
 
 // Reihenfolge, in der die Maschinen vorgestellt werden: leicht zu verstehen zuerst
-const ORDER = ['springer', 'seil', 'gleise', 'fass', 'jet', 'riesenrad', 'umkehr', 'lift', 'magnet', 'welle', 'planeten', 'schuessel', 'rad',
+const ORDER = ['springer', 'seil', 'gleise', 'fass', 'jet', 'riesenrad', 'umkehr', 'lift', 'magnet', 'planeten', 'schuessel', 'rad',
   'schleuder', 'blase', 'winde', 'portal', 'tauchen', 'wand', 'kugel', 'flipper', 'sturz', 'schalter', 'stange', 'rakete'];
 // Kurze Maschinen, bei denen man nur im richtigen Moment loslässt
 const SHORT = new Set(['seil', 'fass', 'riesenrad', 'flipper', 'schleuder', 'magnet', 'schuessel']);

@@ -247,13 +247,13 @@ globalThis.RiderChains = `
 곰 umkehr fass
 과 lift
 괋 lift seil
-괖 lift welle
+섡 riesenrad lift
 괠 magnet
 괬 riesenrad magnet
 괸 magnet riesenrad
-굄 welle
-교 welle springer
-굜 welle umkehr
+섯 fass springer
+섽 springer fass
+셋 fass umkehr springer
 굨 planeten
 굴 lift planeten
 궀 jet planeten
@@ -265,7 +265,7 @@ globalThis.RiderChains = `
 귈 rad fass
 귔 schleuder
 귣 schleuder lift
-귬 schleuder lift welle
+셙 schleuder lift seil
 그 blase
 긄 planeten magnet blase
 긐 blase planeten
@@ -273,7 +273,7 @@ globalThis.RiderChains = `
 긨 winde rad
 긴 winde springer rad
 김 portal
-까 portal welle
+셧 portal seil
 깘 portal wand
 깤 tauchen
 깰 fass tauchen
@@ -316,17 +316,17 @@ globalThis.RiderChains = `
 뀭 schleuder schuessel lift | z
 뀼 lift schuessel schleuder
 끄 flipper stange | z
-끐 flipper welle
-끜 welle flipper | z
+셶 flipper rakete
+솄 rakete flipper | z
 끨 stange flipper
 끴 gleise tauchen kugel | z
 낀 tauchen gleise
 낌 gleise tauchen | z
 나 kugel gleise
-낤 welle magnet | z
-낰 welle planeten
-낼 magnet welle | z
-냈 planeten welle
+솑 riesenrad magnet planeten | z
+솟 riesenrad planeten
+솭 magnet riesenrad magnet | z
+솻 planeten riesenrad
 냔 schuessel portal | z
 냠 schuessel winde portal
 냬 portal schuessel | z
@@ -335,10 +335,10 @@ globalThis.RiderChains = `
 널 stange wand
 넜 wand stange | z
 넨 wand stange flipper
-넴 riesenrad welle | z
+쇉 riesenrad rakete | z
 녀 riesenrad rad
-녌 welle riesenrad | z
-녘 rad welle riesenrad
+쇘 rakete riesenrad | z
+쇧 rad rakete riesenrad
 녤 rad seil portal | z
 녰 rad seil
 논 seil rad | z
@@ -417,11 +417,11 @@ globalThis.RiderChains = `
 듨 stange jet schuessel | n
 듴 schuessel jet stange
 딀 jet stange schuessel | nz
-딌 welle tauchen kugel | nz
-딘 welle kugel tauchen
-딤 tauchen kugel welle | n
-따 kugel tauchen welle
-딼 kugel welle tauchen | nz
+쇳 rakete tauchen kugel | nz
+숁 rakete kugel tauchen
+숏 tauchen kugel rakete | n
+숝 kugel tauchen rakete
+숫 kugel rakete tauchen | nz
 땈 magnet gleise flipper | nz
 땔 gleise flipper magnet
 땠 flipper magnet gleise | n
@@ -527,11 +527,11 @@ globalThis.RiderChains = `
 먐 portal kugel winde | n
 먜 winde kugel portal
 먨 portal winde kugel | nz
-먴 seil welle schalter | nz
-멀 seil schalter welle
-멌 schalter welle seil | n
-멘 welle schalter seil
-멤 welle seil schalter | nz
+숹 seil flipper schalter | nz
+쉇 seil schalter flipper
+쉕 schalter flipper seil | n
+쉣 flipper schalter seil
+쉱 flipper seil schalter | nz
 멳 wand lift magnet | sz
 멼 wand magnet lift
 몉 lift magnet wand | s
@@ -638,12 +638,12 @@ globalThis.RiderChains = `
 뽄 schalter jet stange schalter
 뽐 jet schalter stange jet | sz
 뽜 stange schalter stange jet
-뽨 springer welle winde | sz
-뽴 welle springer winde springer
-뾋 winde springer welle | s
-뾌 winde welle springer
-뾘 springer winde welle springer | sz
-뾤 winde springer welle springer
+쉿 springer rakete winde | sz
+슍 rakete springer winde springer
+슠 winde springer rakete | s
+슫 winde rakete springer
+슷 springer winde rakete springer | sz
+싉 winde springer rakete springer
 뾰 fass gleise flipper gleise | sz
 뾼 gleise fass flipper
 뿈 gleise flipper fass flipper | s
@@ -656,12 +656,12 @@ globalThis.RiderChains = `
 쀜 schleuder lift umkehr schleuder
 쀨 umkehr lift schleuder umkehr | sz
 쀵 schleuder umkehr schleuder lift
-쁀 welle winde portal | sz
-쁍 welle portal winde
-쁙 welle portal welle winde | s
-쁥 portal welle winde
-쁰 winde welle portal winde | sz
-쁼 winde portal welle
+싖 stange winde portal | sz
+싡 stange portal winde
+싯 stange portal stange winde | s
+싽 portal stange winde
+쌌 winde stange portal winde | sz
+쌚 winde portal stange
 삋 rad tauchen gleise | sz
 삔 gleise tauchen rad
 삡 gleise rad tauchen rad | s

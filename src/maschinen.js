@@ -581,21 +581,6 @@
       plan: (D, r) => swing(r, D.len / D.v, 0.3, 0.85),
       build: (D) => tunnel(D, 3.3 - D.d * 1.05),
     },
-    welle: {
-      hint: 'Halten: schräg hoch, loslassen: schräg runter',
-      init(D, r, d) {
-        D.len = 46 + d * 20;
-        D.v = 10.5 + d * 2;
-      },
-      step(D, b, hold, tap, dt) {
-        b.cx += D.v * dt;
-        b.cy += (hold ? D.v : -D.v) * 0.85 * dt;
-        lean(b, hold ? 0.7 : -0.7, dt, 25);
-        return ahead(D, b, dt);
-      },
-      plan: (D, r) => swing(r, D.len / D.v, 0.32, 0.8),
-      build: (D) => tunnel(D, 2.9 - D.d * 0.9),
-    },
     tauchen: {
       hint: 'Halten: abtauchen, loslassen: auftauchen',
       init(D, r, d) {
