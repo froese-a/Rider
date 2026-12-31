@@ -69,7 +69,7 @@
   // Weitere Abschnitte: "Auffahrt Tempo Ende | Teil | Teil ...", Teile wie oben.
   // Auffahrten: auch turbo, jagd (Säge im Nacken), hoehle (Stacheldecke), wellen,
   //   bruch, saeulen, looping:oval, :dreieck, :tropfen, :wabe,
-  //   waage:... (Balkenwaagen hintereinander, k = klein, m = mittel, g = groß)
+  //   waage:... (große Wippen hintereinander, k = klein, m = mittel, g = groß)
   //   schanze, pyramiden, klappen, huepfer, grube, dreisprung, saegengasse, kipp:Aussehen
   // Teile: auch keil, dreieck, raddrei, radvier, radsechs und mehr (SHAPES in sim.js), tramp, kanone, aufzug, fallbrett, pendel, bruchbogen. ~ = im Schwebefeld
   // Ende: strasse, gipfel, fall, treppe, bruch, pyramiden, inseln, klappen, rutsche

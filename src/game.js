@@ -694,13 +694,12 @@
       for (const u of [-3.2, -1.8, -0.4]) line([at(u, -2.3), at(u, -2.8)]);
       line([at(0.6, 0.9), at(0.6, -2.7)]);
     },
-    waage({ hub, ends, line, off }) { // Balkenwaage: Ständer und zwei hängende Schalen
-      off(0.8);
-      line([[hub[0] - 1.5 * S, hub[1] + 5.5 * S], [hub[0], hub[1] + 0.4 * S], [hub[0] + 1.5 * S, hub[1] + 5.5 * S], [hub[0] - 1.5 * S, hub[1] + 5.5 * S]]);
-      for (const [x, y] of ends()) {
-        line([[x - 1.5 * S, y + 2.6 * S], [x, y + 0.4 * S], [x + 1.5 * S, y + 2.6 * S]]);
-        line([-1.5, -1.1, -0.5, 0.5, 1.1, 1.5].map((u, i) => [x + u * S, y + (2.6 + [0, 0.5, 0.75][Math.min(i, 5 - i)]) * S]).concat([[x - 1.5 * S, y + 2.6 * S]]));
-      }
+    wippe({ hub, fill, line, dot }) { // Wippe: schlichtes Brett auf einem dreieckigen Bock
+      const [x, y] = hub;
+      const foot = [[x + 2.3 * S, y + 4.6 * S], [x, y + 0.5 * S], [x - 2.3 * S, y + 4.6 * S]];
+      fill(foot);
+      line([foot[2], foot[0]]);
+      dot([x, y + 0.5 * S], 0.4);
     },
     dreieck({ body, fill }) { // großes Dreieck unter der Bahn
       const [a, b, c] = body(0.38);

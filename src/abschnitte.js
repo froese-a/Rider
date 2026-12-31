@@ -745,7 +745,7 @@ bruch 16.5 pyramiden | ^aufzug 37 pfeile | pendel 46 - | ^wanne 45 kranz
 steil 16.5 inseln | haken 47 speichen | =schwung 47 flossen
 schanze 16.5 rutsche | rad 34 zacken | dreieck 43 zacken
 grube 16.5 rutsche | winkel 45 gitter | gleitbrett 42 doppel | *scherben 41 - | schnecke 51 perlen
-waage:k 17 klappen | =tramp 60 - | ~pendel 43 - | @halbmond 66 dreieck
+waage:k 17 klappen | haken 48 zacken | ~pendel 43 -
 grube 16.5 pyramiden | winkel 45 doppel | ^loeffel 48 kette | ~bruchbogen 45 -
 huepfer 16.5 klappen | schraeglift 41 leiter | mulde 44 flossen | ^halbrad 57 kranz
 dreisprung 16.5 strasse | @bruchbogen 45 - | ~aufzug 40 gitter | halbmond 63 kette

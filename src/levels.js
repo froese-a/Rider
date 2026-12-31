@@ -8,13 +8,13 @@
 // R Klapprampe  A Aufzug  W Wippe  S Gleiter  D Wender  I Insel (bremsen)
 // Weichen: 4 gerade  5 gebogen  6 doppelt   7 lange Kippbahn unter Sägen   8 zwei steile Bögen
 // Alle anderen Zeichen stehen für die Abschnitte in drehteile.js und abschnitte.js.
-// Jedes Level hat einen Abschnitt mit Balkenwaagen, deshalb reicht Vollgas nie.
+// Jedes Level hat einen Abschnitt mit großen Wippen, deshalb reicht Vollgas nie.
 // Die Auswahl stellt test/auswahl.mjs zusammen: Jeder Abschnitt kommt in genau einem Level vor.
 //
 // Jeder Abschnitt beginnt und endet auf gerader Bahn, deshalb passt jeder hinter jeden.
 (() => {
   const KEYS = [
-    'HGK互亖亗亘亙',
+    'HGK事亖亗亘亙',
     'ZT亊丼亚些亜亝',
     'L乸义ρ亞亟亠亡',
     'A亅亢亣交亥亦产',
@@ -32,7 +32,7 @@
     'R五仫们仭仮仯仰仱',
     'X乲乿仲仳仴仵件价',
     '7二仸仹仺任仼份仾',
-    '九事仿伀企伂伃伄伅',
+    '九互仿伀企伂伃伄伅',
     'a伆伇伈伉伊伋伌伍',
     '6乪n伎伏伐休伒伓',
     '主伔伕伖众优伙会伛',

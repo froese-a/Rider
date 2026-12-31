@@ -456,24 +456,26 @@
     p.cut().set({ slab: true, arc: true, open: true, look, ghost: true, min, ...exit }).bend(R, b - w, b).cut();
   }
 
-  // Balkenwaagen: halbe Länge, größte Neigung als Rampe, wie schnell sie kippt und
-  // die Neigung, die beim Absprung davon noch übrig ist
+  // Große Wippen: halbe Länge, wie schnell sie kippen (Bogenmaß je Sekunde ganz außen)
+  // und Neigung und Tempo beim Absprung, auf die der nächste Teil ausgelegt ist
   const SCALES = {
-    k: { L: 9.5, top: 0.5, w: 0.62, out: 0.42 },
-    m: { L: 11.5, top: 0.5, w: 0.52, out: 0.42 },
-    g: { L: 14.5, top: 0.44, w: 0.4, out: 0.36 },
+    k: { L: 9.5, w: 1.35, out: 0.5, v: 16.1 },
+    m: { L: 11.5, w: 1.2, out: 0.52, v: 17 },
+    g: { L: 14.5, w: 1, out: 0.52, v: 17 },
   };
-  // Legt eine Waage so hin, dass das Motorrad bei (x, y) auf ihrer linken Seite aufsetzt.
-  // Zuerst hängt sie nach rechts. Wer links wartet, drückt sie zur Rampe hinunter.
+  const RAMP = 0.5; // ab hier kippt sie nur noch gemächlich weiter, damit man die Neigung einstellen kann
+  const SLIP = 1.15; // steiler hält sich das Motorrad nicht mehr auf der Wippe
+  // Legt eine Wippe so hin, dass das Motorrad bei (x, y) auf ihrer linken Seite aufsetzt.
+  // Zuerst hängt sie nach rechts. Links wird sie zur Rampe, je länger, desto steiler, ohne Anschlag.
   function scale(p, size, x, y, lead, d, r) {
-    const { L, top, w, out } = SCALES[size];
+    const { L, w, out } = SCALES[size];
     const rest = -0.16 - d * 0.06;
     const cx = x + (L - lead) * Math.cos(rest);
     const cy = y + (L - lead) * Math.sin(rest);
     p.to(cx - L, cy);
-    p.set({ slab: true, arc: true, open: true, look: 'waage', cap: 17, brake: 26, mv: { type: 'scale', rest, top, w: w * (1 - d * 0.12), pivot: 0.5 } });
+    p.set({ slab: true, arc: true, open: true, look: 'wippe', cap: 17, brake: 26, mv: { type: 'scale', rest, w, pivot: 0.5 } });
     p.flat(2 * L).cut();
-    p.gems.push({ x: cx - L * 0.7, y: cy + 0.9 }, { x: cx + L * 0.6, y: cy + L * 0.6 * Math.sin(top) + 1 });
+    p.gems.push({ x: cx - L * 0.7, y: cy + 0.9 }, { x: cx + L * 0.6, y: cy + L * 0.6 * Math.sin(out) + 1 });
     return p.to(cx + L * Math.cos(out), cy + L * Math.sin(out)) && out;
   }
 
@@ -497,18 +499,19 @@
       return [0.7];
     },
     waage(p, o, d, r, spec) {
-      const v = 17;
+      let { v } = SCALES[spec.shape[0]];
       p.view = 40;
       p.flat(12).cut().set({ cap: 13 }).flat(9).cut();
       let a = scale(p, spec.shape[0], p.x + 3, p.y - 0.6, 2.4, d, r);
       for (const size of [...spec.shape].slice(1)) {
-        // Mit voller Rampe landet man auf der linken Hälfte der nächsten Waage.
+        // Gut eingestellt landet man auf der linken Hälfte der nächsten Wippe.
         const vx = v * Math.cos(a);
         const vy = v * Math.sin(a);
         const t = (vy + 0.42 * vx) / 15;
         for (const u of [0.3, 0.6]) p.gems.push({ x: p.x + vx * t * u, y: p.y + CG + vy * t * u - 7.5 * (t * u) ** 2 });
         if (d > 0.4) guard(p, r, d, a, v, 15, vx * t * 0.5);
         a = scale(p, size, p.x + vx * t, p.y + vy * t - 7.5 * t * t, 3.4 - d * 0.6, d, r);
+        v = SCALES[size].v;
       }
       p.view = p.x - p.strips[0].pts[0].x;
       return [a, v];
@@ -1536,20 +1539,13 @@
           st.mt += DT;
           st.ang = st.mt < 0.12 ? (st.mt / 0.12) * 0.95 : 0.95 * Math.exp(-(st.mt - 0.12) * 1.5);
         } else if (m.type === 'scale') {
-          // Balkenwaage: Die Seite, auf der man steht, sinkt langsam ab.
+          // Wippe ohne Anschlag: Die Seite, auf der man steht, sinkt, außen schneller als innen.
           const on = b.ground && this.strips[b.strip] === st;
           const arm = clamp((st.px - b.x) / (st.len / 2), -1, 1);
-          const to = on ? m.w * (arm > 0 ? 0.35 + 0.65 * arm : 0.8 * arm) : clamp((m.rest - st.ang) * 1.5, -0.5, 0.5);
-          st.va += (to - st.va) * 4 * DT;
+          const slow = clamp((RAMP + 0.08 - st.ang) / 0.2, 0.14, 1);
+          const to = on ? m.w * (arm > 0 ? (0.3 + 0.7 * arm) * slow : 0.6 * arm) : clamp((m.rest - st.ang) * 1.5, -0.8, 0.8);
+          st.va += (to - st.va) * 6 * DT;
           st.ang += st.va * DT;
-          if (st.ang > m.top) {
-            if (st.va > 0.1) this.emit('clack', { x: st.px, y: st.py });
-            st.ang = m.top;
-            st.va = 0;
-          } else if (st.ang < m.rest) {
-            st.ang = m.rest;
-            st.va = 0;
-          }
         } else if (m.type === 'see') {
           const on = b.ground && this.strips[b.strip] === st;
           const acc = on ? -(b.x - st.px) * 0.5 : (m.rest - st.ang) * 14;
@@ -1724,7 +1720,7 @@
       if (b.v > vmax) b.v -= (b.v - vmax) * 0.9 * DT;
 
       const { cap, min, brake } = this.strips[b.strip];
-      if (brake && !hold && b.v > 0) b.v = Math.max(0, b.v - brake * DT); // Auf der Waage bleibt man ohne Gas stehen
+      if (brake && !hold && b.v > 0) b.v = Math.max(0, b.v - brake * DT); // Auf der Wippe bleibt man ohne Gas stehen
       if (min && b.v > 0 && b.v < min) b.v = Math.min(min, b.v + 60 * DT); // Bögen halten in Schwung
       if (cap && b.v > cap) b.v = Math.max(cap, b.v - 60 * DT);
       b.s += b.v * DT;
@@ -1772,6 +1768,11 @@
           b.s += this.strips[b.strip].len;
         } else {
           b.s = 0;
+          if (st.mv && st.mv.type === 'scale' && st.ang > SLIP) {
+            b.v = -2;
+            this.takeoff(true); // zu lange gewartet: hinten hinunter
+            return;
+          }
           b.v = 0;
         }
       }

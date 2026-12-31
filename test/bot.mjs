@@ -12,12 +12,12 @@ import '../src/levels.js';
 const { Sim, DT } = globalThis.RiderSim;
 const LEVELS = globalThis.RiderLevels;
 
-// Balkenwaage: ohne Gas warten, bis sie zur Rampe geworden ist, dann losfahren.
-function onScale(sim, slack = 0.03) {
+// Große Wippe: ohne Gas warten, bis sie steil genug ist, dann losfahren.
+function onScale(sim, aim = 0.52) {
   const b = sim.b;
   const st = sim.strips[b.strip];
   if (!b.ground || !st.mv || st.mv.type !== 'scale') return null;
-  return b.v > 6 && st.ang > st.mv.top * 0.5 && b.s > st.len * 0.12 || st.ang > st.mv.top - slack;
+  return st.ang > aim || (b.v > 6 && st.ang > 0.3);
 }
 
 // Rechnet voraus: n Schritte halten (hold) oder nicht, danach Standardverhalten:
@@ -88,13 +88,13 @@ function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity
   let pace = 99;
   let was = true;
   let k = 0;
-  let slack = 0.03;
+  let aim = 0.52;
   while (!sim.dead && !sim.won && sim.t < secs && !(sim.b.x > stop && sim.b.ground)) {
     const b = sim.b;
     let hold;
     if (style === 'vollgas') hold = b.ground;
     else if (onScale(sim) !== null) {
-      hold = onScale(sim, slack);
+      hold = onScale(sim, aim);
       coast = 0;
     } else if (b.ground && sim.strips[b.strip].tempo) {
       // Tempo-Abschnitt: der Anzeige an der Bahn folgen, der ungenaue Fahrer mit Verzug
@@ -115,7 +115,7 @@ function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity
       hold = steady ? b.v < steady : coast-- <= 0 && b.v < pace;
     } else {
       if (was) {
-        slack = human ? 0.03 + Math.random() * 0.1 : 0.03;
+        aim = 0.52 + (human ? gauss() * 0.05 : 0);
         left = human ? air(guess(sim), style, true) : air(sim, style, style !== 'flips');
         if (human && left) left += gauss() * 12;
         coast = k = 0;
