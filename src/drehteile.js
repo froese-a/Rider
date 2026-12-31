@@ -1,5 +1,5 @@
 // 150 Abschnitte aus Drehteilen, Bögen und mehr. Reine Daten, gebaut in sim.js (buildRide).
-// Die übrigen 966 stehen in abschnitte.js in der Schreibweise von MIX (siehe unten).
+// Weitere stehen in abschnitte.js in der Schreibweise von MIX (siehe unten).
 //
 // Eintrag: [Auffahrt, Tempo, 'Teil Ausgang Aussehen Radius Sturz', ...]
 //   Auffahrt: rampe, steil, flach, kante (ohne Rampe hinunter)
@@ -190,8 +190,10 @@ waage:kmg 17 treppe`;
     const [from, shape] = way.split(':');
     return { from, shape, look: from === 'kipp' ? shape || 'leiter' : 'leiter', v: +v, end, parts: parts.map(read) };
   };
-  const mixed = [...MIX.trim().split('\n'), ...(globalThis.RiderMix || [])].map(line); // RiderMix: abschnitte.js
+  const mixed = MIX.trim().split('\n').map(line);
   const first = RIDES.map((r) => ({ from: r[0], v: r[1], parts: r.slice(2).map(read) }));
   globalThis.RiderRides = [...first, ...mixed].map((r, i) => ({ ...r, key: KEYS[i] || String.fromCodePoint(0x4e00 + i) }));
+  // Zeilen aus abschnitte.js beginnen mit ihrem Zeichen.
+  for (const l of globalThis.RiderMix || []) globalThis.RiderRides.push({ ...line(l.slice(2)), key: l[0] });
   globalThis.RiderRides.read = line;
 })();

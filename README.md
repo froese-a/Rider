@@ -18,14 +18,16 @@ Abhängigkeiten: `index.html` öffnen.
 | --- | --- |
 | `src/sim.js` | Bausteine, Fahrphysik, Punkte. Ohne Darstellung, fester Takt von 120 Hz |
 | `src/drehteile.js` | 150 Abschnitte aus Drehteilen, Bögen, Trampolinen, Kanonen, Wippen und mehr als reine Daten, gebaut von `buildRide` in `src/sim.js` |
-| `src/abschnitte.js` | 966 weitere Abschnitte in Kurzschreibweise, geschrieben von `test/auswahl.mjs` |
+| `src/maschinen.js` | 25 Maschinen mit eigener Steuerung (Seil, Drehkanone, Planeten, Rakete …) und die Ketten daraus, reine Rechnung |
+| `src/geraete.js` | Aussehen der Maschinen |
+| `src/abschnitte.js` | Die Fahrten und die 450 Maschinenketten der Level, geschrieben von `test/auswahl.mjs` |
 | `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
 | `src/bikes.js` | Bikes, Leuchtspuren und Explosionen samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
 | `src/audio.js` | Erzeugte Musik und Klänge |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
-| `test/auswahl.mjs` | Erzeugt die Abschnitte, verteilt sie einmalig auf die Level und prüft sie (`pruefe` zählt nur nach) |
+| `test/auswahl.mjs` | Erzeugt die Ketten, gibt jedem Level seine eigenen Maschinen und prüft sie (`pruefe` zählt nur nach) |
 
 Jede Datei in `src/` steckt in einer Funktion `(() => { … })();`. Ein bloßer Block `{ … }` reicht nicht: Safari 16 findet
 darin manche Variablen nicht (`Can't find variable`), und das Spiel startet dann nicht.
@@ -33,6 +35,8 @@ darin manche Variablen nicht (`Can't find variable`), und das Spiel startet dann
 Das Fahrgefühl steht als `DEFAULTS` in `src/sim.js`. Ein neuer Abschnitt ist eine Zeile in
 `src/drehteile.js`. Jeder Abschnitt passt hinter jeden.
 Jedes Level hat seine festen Abschnitte (`KEYS` in `src/levels.js`), jeder Abschnitt kommt in genau einem Level vor, und jeder davon sieht dort immer gleich aus.
+Jedes Level hat eine eigene Idee: drei Maschinen, die so zusammen nur einmal vorkommen, einzeln und zu Ketten verbunden.
+Jede Maschine fährt sich beim Bauen einmal selbst ab, und Hindernisse stehen nur neben diesem Weg. Deshalb ist jede schaffbar.
 Bei jedem Versuch, auch nach einem Sturz, wird die Reihenfolge neu gemischt, und es geht am Levelanfang los.
 Sägen, Aufzüge und Stufen hängen an der Position des Motorrads, nicht an der Uhr. Bei der Ankunft
 stehen sie deshalb immer gleich (`phase` in `src/sim.js`).

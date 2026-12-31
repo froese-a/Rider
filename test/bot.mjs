@@ -5,6 +5,7 @@
 //         node test/bot.mjs endlos [Fahrweise] [Runden] [Sekunden]
 // Es gibt keine Kontrollpunkte. Schaffbar heißt deshalb: Jeder Abschnitt ist für sich schaffbar,
 // auch wenn man langsam oder mit Höchsttempo ankommt.
+import '../src/maschinen.js';
 import '../src/abschnitte.js';
 import '../src/drehteile.js';
 import '../src/sim.js';
@@ -20,6 +21,64 @@ function onScale(sim, aim = 0.52) {
   return st.ang > aim || (b.v > 6 && st.ang > 0.3);
 }
 
+const MACHINES = globalThis.RiderMachines;
+const { KINDS } = MACHINES;
+// In einer Maschine: den Plan nachfahren, mit dem sie gebaut wurde.
+function exact(sim) {
+  const D = sim.gear[sim.mode];
+  if (KINDS[D.type].tap) return D.plan.some((z) => D.t >= z - 1e-9 && D.t - DT < z - 1e-9);
+  return D.plan.reduce((h, z) => (D.t >= z[0] - 1e-9 ? z[1] : h), false);
+}
+// Wie ein Mensch: tippt etwas zu früh oder zu spät und lenkt nach Gefühl nach.
+function byHand(sim, m) {
+  const D = sim.gear[sim.mode];
+  const K = KINDS[D.type];
+  const off = () => gauss() * 0.045;
+  if (m.id !== sim.mode) Object.assign(m, { id: sim.mode, at: null, free: 0, times: null, next: 0, hold: false });
+  const live = !Array.isArray(D.plan) || ['portal', 'planeten', 'stange'].includes(D.type);
+  if (live) {
+    // Sieht den richtigen Moment kommen und zielt darauf
+    if (m.at === null) {
+      const c = MACHINES.fork(D);
+      const b = { ...sim.b };
+      const p = K.plan(c);
+      for (let i = 0; i < 14; i++) if (MACHINES.run(c, b, false, false)) break;
+      if (p.until(b) && D.t > (m.free || 0)) m.at = D.t + 14 * DT + off();
+    }
+    if (m.at !== null && D.t >= m.at) {
+      m.at = null;
+      m.free = D.t + 0.12;
+      return true;
+    }
+    return false;
+  }
+  if (K.tap || ['schleuder', 'magnet', 'schalter'].includes(D.type)) {
+    m.times ??= D.plan.map((z) => (K.tap ? z + off() : [z[0] ? z[0] + off() : 0, z[1]]));
+    if (K.tap) return m.times.some((z) => D.t >= z && D.t - DT < z);
+    return m.times.reduce((h, z) => (D.t >= z[0] ? z[1] : h), false);
+  }
+  if (D.t < m.next) return m.hold;
+  m.next = D.t + 0.07 + Math.random() * 0.06;
+  const p = K.plan.length < 2 ? K.plan(D) : null;
+  if (p && p.steer) return (m.hold = p.steer(sim.b));
+  const cost = [true, false].map((hold) => {
+    const c = MACHINES.fork(D);
+    const b = { ...sim.b };
+    let sum = 0;
+    for (let i = 0; i < 30; i++) {
+      if (MACHINES.run(c, b, i < 12 ? hold : !hold && i > 21 ? !hold : hold, false)) break;
+      if (i % 6 === 5) {
+        const q = MACHINES.dash(D.path, c.t);
+        sum += Math.hypot(q.x - b.cx + m.wx, q.y - b.cy + m.wy);
+      }
+    }
+    return sum;
+  });
+  m.wx = gauss() * 0.2;
+  m.wy = gauss() * 0.2;
+  return (m.hold = cost[0] < cost[1]);
+}
+
 // Rechnet voraus: n Schritte halten (hold) oder nicht, danach Standardverhalten:
 // am Boden Gas, in der Luft nur nach dem Katapult drehen.
 function look(sim, n, hold, steps, auto = true, pace = 99) {
@@ -31,7 +90,7 @@ function look(sim, n, hold, steps, auto = true, pace = 99) {
     const b = c.b;
     if (b.ground) auto = !(kicked = false);
     if (b.free && auto) kicked = true;
-    c.step(onScale(c) ?? (i < n ? hold : b.ground ? b.v < pace : kicked && b.rot < 4.4));
+    c.step(c.mode >= 0 ? exact(c) : c.after >= 0 ? false : onScale(c) ?? (i < n ? hold : b.ground ? b.v < pace : kicked && b.rot < 4.4));
     if (!first) first = c.events.find((e) => e.type === 'land');
     c.events.length = 0;
   }
@@ -89,10 +148,18 @@ function ride(sim, style, secs = 150, human = false, steady = 0, stop = Infinity
   let was = true;
   let k = 0;
   let aim = 0.52;
+  const hand = { wx: 0, wy: 0 };
   while (!sim.dead && !sim.won && sim.t < secs && !(sim.b.x > stop && sim.b.ground)) {
     const b = sim.b;
     let hold;
-    if (style === 'vollgas') hold = b.ground;
+    if (sim.mode >= 0 && style !== 'vollgas') {
+      hold = human ? byHand(sim, hand) : exact(sim);
+      coast = k = 0;
+    } else if (sim.after >= 0) {
+      hold = false;
+      left = 0;
+    }
+    else if (style === 'vollgas') hold = b.ground;
     else if (onScale(sim) !== null) {
       hold = onScale(sim, aim);
       coast = 0;
@@ -159,18 +226,20 @@ if (what === 'level') {
   // Arbeitet für auswahl.mjs: sucht unter den Vorschlägen den ersten gut fahrbaren.
   // Fehler je Vorschlag: genaue Fahrten müssen gelingen, ungenaue meistens.
   process.on('message', ({ i, key, d, seed, lines }) => {
-    const allow = 1 + Math.round(d * 2.4); // erlaubte Stürze bei 10 ungenauen Fahrten
+    const allow = 1 + Math.round(d * (lines[0].chain ? 1.2 : 2.4)); // erlaubte Stürze bei 10 ungenauen Fahrten
     let best = null;
     for (let pick = 0; pick < lines.length; pick++) {
-      RiderSim.setRide(key, RiderRides.read(lines[pick]));
+      const line = lines[pick];
+      const own = line.key || key; // ein anderes Zeichen gibt dieselbe Kette in anderer Gestalt
+      RiderSim.setRide(own, line.chain ? line : RiderRides.read(line));
       let bad = 0;
       for (const v of [8, 15, 22]) {
-        const sim = new Sim(1, { level: { track: key, d, seed } });
+        const sim = new Sim(1, { level: { track: own, d, seed } });
         sim.b.v = v;
         if (!ride(sim, 'perfekt', 60, false).sim.won) bad += 100;
       }
       for (let k = 0; k < 10 && bad <= allow; k++) {
-        const sim = new Sim(1, { level: { track: key, d, seed } });
+        const sim = new Sim(1, { level: { track: own, d, seed } });
         sim.b.v = 8 + (k % 3) * 7;
         if (!ride(sim, 'perfekt', 60, true).sim.won) bad++;
       }

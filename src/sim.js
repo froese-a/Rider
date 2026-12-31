@@ -69,6 +69,9 @@
   // Die 50 Abschnitte mit Drehteilen aus drehteile.js
   const RIDES = globalThis.RiderRides;
   RIDES.forEach((q, i) => { TYPES['dreh' + (i + 1)] = { key: q.key, at: 160 + i * 2, hard: true }; });
+  // Ketten aus Maschinen: 'seil fass' in abschnitte.js, gebaut in maschinen.js
+  const MACHINES = globalThis.RiderMachines;
+  (globalThis.RiderChains || []).forEach((q, i) => { TYPES['kette' + (i + 1)] = { key: q.key, at: 60 + i * 9, hard: true, chain: q }; });
   const BY_KEY = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [t.key, k]));
 
   const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -98,6 +101,7 @@
       this.spikes = [];
       this.zones = []; // Schwebefelder: { x0, x1, g, y }
       this.hunts = []; // Verfolgersägen
+      this.gear = []; // Maschinen, siehe maschinen.js
       this.cur = null;
       this.extra = {};
       this.moved = 0;
@@ -1249,6 +1253,7 @@
   };
 
   RIDES.forEach((spec, i) => { PIECES['dreh' + (i + 1)] = (p, r, d, q) => buildRide(p, r, d, q, spec); });
+  for (const [type, t] of Object.entries(TYPES)) if (t.chain) PIECES[type] = (p, r, d) => MACHINES.lay(p, r, d, t.chain, CG);
 
   class Sim {
     // opt.level: Eintrag aus levels.js. Ohne Level läuft der Endlosmodus.
@@ -1263,6 +1268,10 @@
       this.saws = [];
       this.zones = [];
       this.hunts = [];
+      this.gear = [];
+      this.mode = -1; // Maschine, in der das Motorrad steckt
+      this.after = -1; // Maschine, aus der es zuletzt kam, solange es fliegt
+      this.was = false; // Finger im letzten Schritt
       this.views = []; // Strecken, auf denen die Kamera weiter vorausschaut
       this.huntNo = 0; // nächste Verfolgersäge
       this.huntAt = -1; // Weg der laufenden Säge, -1 = keine unterwegs
@@ -1314,6 +1323,7 @@
       c.b = { ...this.b };
       c.strips = this.strips.map((s, i) => (full || (i >= this.low && s.x0 < this.b.x + 260) ? { ...s } : s));
       c.gems = this.gems.map((q, i) => (full || (i >= this.gemLow && q.x < this.b.x + 260) ? { ...q } : q));
+      if (this.gear.length) c.gear = this.gear.map((q, i) => (i === this.mode || i === this.after ? MACHINES.fork(q) : q));
       c.events = [];
       c.extend = () => {};
       return c;
@@ -1328,6 +1338,7 @@
       this.spikes.push(...pen.spikes);
       this.zones.push(...pen.zones);
       this.hunts.push(...pen.hunts);
+      for (const q of pen.gear) q.id = this.gear.push(q) - 1;
       if (pen.view) this.views.push([this.penX - 6, this.penX + pen.view]);
       // Nur jeder dritte bleibt: Diamanten sollen selten sein.
       this.gems.push(...pen.gems.sort((a, b) => a.x - b.x).filter((q) => q.keep || this.gemCount++ % 3 === 0));
@@ -1645,8 +1656,12 @@
       this.t += DT;
       const b = this.b;
       const was = this.mx;
+      const tap = hold && !this.was;
+      this.was = hold;
       this.moveStrips();
-      if (b.ground) this.stepGround(hold);
+      if (this.board()) return; // gesteuert wird ab dem nächsten Schritt
+      if (this.mode >= 0) this.stepGear(hold, tap);
+      else if (b.ground) this.stepGround(hold);
       else this.stepAir(hold);
       if (this.dead || this.won) return;
       for (const w of this.saws) {
@@ -1683,6 +1698,52 @@
         this.emit('won', {});
       }
       this.extend();
+    }
+
+    // ---- Maschinen ----
+    // Fängt das Motorrad ein: die erste einer Kette am Ende der Straße, die nächste im Flug.
+    board() {
+      if (this.mode >= 0 || !this.gear.length) return false;
+      const b = this.b;
+      let D = this.after >= 0 && !this.gear[this.after].last ? this.gear[this.after + 1] : null;
+      if (D) {
+        if (Math.hypot(b.cx - D.x, b.cy - D.y) > D.catch) return false;
+      } else {
+        D = this.gear.find((q) => q.road && !q.used && q.x > b.cx - 3 && q.x < b.cx + 4);
+        if (!D || b.cx < D.x - 0.4 || Math.abs(b.cy - D.y) > 4) return false;
+      }
+      this.gear[D.id] = D = MACHINES.fork(D);
+      D.used = true;
+      this.mode = D.id;
+      this.after = -1;
+      MACHINES.enter(D, b);
+      this.follow();
+      this.emit('catch', { x: D.x, y: D.y, kind: D.type });
+      return true;
+    }
+    stepGear(hold, tap) {
+      const b = this.b;
+      const D = this.gear[this.mode];
+      const out = MACHINES.run(D, b, hold, tap);
+      if (tap && MACHINES.KINDS[D.type].tap) this.emit('tap', { x: b.cx, y: b.cy });
+      this.follow();
+      const hit = out === 'dead' ? 'spike' : MACHINES.hits(D, b);
+      if (hit) {
+        b.vx = clamp(b.vx, -12, 12);
+        b.vy = clamp(b.vy, -12, 12);
+        this.crash(hit);
+        return;
+      }
+      if (!out) return;
+      this.after = this.mode;
+      this.mode = -1;
+      b.air = 0;
+      b.rot = 0;
+      b.w = 0;
+      b.grace = 0;
+      b.graceStrip = -1;
+      b.fromLoop = false;
+      this.emit('launch', { x: b.cx, y: b.cy, kind: D.type });
     }
 
     takeoff(edge) {
@@ -1875,6 +1936,7 @@
       const b = this.b;
       const { spin, delay } = this.tune;
       let g = this.tune.gravity;
+      const gear = this.gear[this.after];
       for (const z of this.zones) if (b.cx > z.x0 && b.cx < z.x1) g *= z.g;
       b.air += DT;
       b.grace -= DT;
@@ -1949,7 +2011,9 @@
           }
         }
       }
-      if (!floor) {
+      if (gear) {
+        if (b.cy < gear.fall) this.crash('gap');
+      } else if (!floor) {
         let low = Infinity;
         for (let i = this.low; i < this.strips.length; i++) {
           const st = this.strips[i];
@@ -1970,6 +2034,7 @@
       const diff = wrap(b.a - q.h);
       // Berührt ein Rad zuerst, richtet sich das Motorrad auf, auch wenn es steil aufkommt.
       // Stürzen kann es nur auf dem Dach (siehe stepAir).
+      this.after = -1;
       const flips = Math.max(0, Math.round(b.rot / TAU));
       const counts = b.air > 0.4 || flips > 0;
       const perfect = counts && Math.abs(diff) <= PERFECT; // auch ohne Salto
@@ -2012,7 +2077,7 @@
   const setRide = (key, spec) => {
     const type = BY_KEY[key] || 'probe' + key;
     BY_KEY[key] = type;
-    PIECES[type] = (p, r, d, q) => buildRide(p, r, d, q, spec);
+    PIECES[type] = spec.chain ? (p, r, d) => MACHINES.lay(p, r, d, spec, CG) : (p, r, d, q) => buildRide(p, r, d, q, spec);
   };
 
   globalThis.RiderSim = { setRide, Sim, DEFAULTS, TYPES, DT, WB, CG, HEAD, TAU, wrap, clamp };

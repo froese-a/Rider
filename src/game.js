@@ -199,6 +199,16 @@
     sel = { mode: 'level', i };
     home();
   }
+  // Erklärung einer Maschine, solange man sie noch nicht zweimal geschafft hat
+  let known = load('machines', {});
+  function hintMachine(kind, done) {
+    if ((known[kind] || 0) >= 2) return done && showHint();
+    if (done) {
+      known = { ...known, [kind]: (known[kind] || 0) + 1 };
+      save('machines', known);
+      showHint();
+    } else $('hint').textContent = globalThis.RiderMachines.KINDS[kind].hint;
+  }
   const showHint = () => { $('hint').textContent = mode === 'ride' && hintStep < 3 ? HINTS[hintStep] : ''; };
   function hintDone(i) {
     if (hintStep !== i) return;
@@ -297,7 +307,17 @@
   }
   function handle(e) {
     const b = sim.b;
-    if (e.type === 'flip') {
+    if (e.type === 'catch') {
+      audio.clack();
+      rings.push({ x: e.x, y: e.y, t: 0, r: 3.4, color: '#12f04c' });
+      hintMachine(e.kind);
+    } else if (e.type === 'tap') audio.flap();
+    else if (e.type === 'launch') {
+      audio.boost();
+      shake = Math.max(shake, opts.calm ? 0 : 0.18);
+      burst(e.x, e.y, 16, 11, '#12f04c', { life: 0.5 });
+      hintMachine(e.kind, true);
+    } else if (e.type === 'flip') {
       audio.flip(e.n);
       rings.push({ x: b.cx, y: b.cy, t: 0, r: 2.4, color: pal.b });
     } else if (e.type === 'land') {
@@ -515,6 +535,16 @@
       cam.w += (Math.max(9, 9 + (W / H) * 6) - cam.w) * e(3);
       cam.x += (b.cx + 0.4 - cam.x) * e(3);
       cam.y += (b.cy + 0.6 - cam.y) * e(3);
+    } else if (!sim.dead && (sim.mode >= 0 || sim.after >= 0)) {
+      // An Maschinen zeigt die Kamera auch das nächste Ziel.
+      const D = sim.gear[sim.mode >= 0 ? sim.mode : sim.after];
+      const N = D.next;
+      const near = Math.abs(N.x - b.cx) < 26 && Math.abs(N.y - b.cy) < 26;
+      const tx = near ? clamp((b.cx * 1.3 + N.x) / 2.3, b.cx - 5, b.cx + 8) : b.cx + (['blase', 'sturz', 'lift', 'wand'].includes(D.type) ? 2 : 6);
+      const ty = near ? clamp((b.cy * 1.3 + N.y) / 2.3, b.cy - 6, b.cy + 6) : b.cy + (D.type === 'sturz' ? -6 : ['blase', 'lift', 'wand'].includes(D.type) ? 5 : 0);
+      cam.w += (D.view - cam.w) * e(2.5);
+      cam.x += (tx - cam.x) * e(5);
+      cam.y += (ty - 1 - cam.y) * e(5);
     } else if (!sim.dead) {
       // Vor Stellen, an denen das Tempo zählt, geht der Blick früh weit voraus.
       const far = sim.views.some((q) => b.cx > q[0] && b.cx < q[1]);
@@ -893,8 +923,12 @@
     for (const w of h ? [...list, { x: h.x, y: h.y, r: sim.hunts[sim.huntNo].r, fixed: true }] : list) {
       if (w.x + w.r < left || w.x - w.r > right) continue;
       const q = w.fixed ? w : sim.sawAt(w);
-      const x = X(q.x);
-      const y = Y(q.y);
+      drawSaw(w, q.x, q.y);
+    }
+  }
+  function drawSaw(w, px, py) {
+      const x = X(px);
+      const y = Y(py);
       if (w.orb) {
         e2.beginPath();
         e2.moveTo(X(w.x), Y(w.y));
@@ -933,7 +967,6 @@
       e2.strokeStyle = '#a30508';
       e2.lineWidth = 0.35 * S;
       e2.stroke();
-    }
   }
   function drawSlab(st, lw) {
     if (st.boost) return drawBoost(st, lw);
@@ -1255,6 +1288,65 @@
     }
     e2.restore();
   }
+  // Maschinen (geraete.js) bekommen Zeichenhilfen in Metern.
+  const tools = {
+    L(pts, color, w = 0.14, shut = false) {
+      e2.beginPath();
+      pts.forEach((q, i) => (i ? e2.lineTo(X(q[0]), Y(q[1])) : e2.moveTo(X(q[0]), Y(q[1]))));
+      if (shut) e2.closePath();
+      e2.strokeStyle = color;
+      e2.lineWidth = Math.max(1, w * S);
+      e2.stroke();
+    },
+    F(pts, color, o = 1) {
+      e2.beginPath();
+      pts.forEach((q, i) => (i ? e2.lineTo(X(q[0]), Y(q[1])) : e2.moveTo(X(q[0]), Y(q[1]))));
+      e2.closePath();
+      e2.globalAlpha = o;
+      e2.fillStyle = color;
+      e2.fill();
+      e2.globalAlpha = 1;
+    },
+    C(x, y, r, color, w = 0.14, from = 0, to = TAU) {
+      e2.beginPath();
+      e2.arc(X(x), Y(y), Math.max(0, r) * S, -to, -from);
+      e2.strokeStyle = color;
+      e2.lineWidth = Math.max(1, w * S);
+      e2.stroke();
+    },
+    O(x, y, r, color) {
+      e2.beginPath();
+      e2.arc(X(x), Y(y), Math.max(0, r) * S, 0, TAU);
+      e2.fillStyle = color;
+      e2.fill();
+    },
+    saw: (x, y, r) => drawSaw({ r }, x, y),
+  };
+  function drawGear(left, right, pose) {
+    if (!sim.gear.length) return;
+    e2.lineCap = e2.lineJoin = 'round';
+    Object.assign(tools, { a: pal.a, b: pal.b, block: pal.block, clock, hold: sim.was });
+    const x = pose[0] - Math.sin(pose[2]) * CG;
+    const y = pose[1] + Math.cos(pose[2]) * CG;
+    for (const D of sim.gear) {
+      if (D.x1 < left || D.x0 > right) continue;
+      const on = D.id === sim.mode;
+      globalThis.RiderGear.draw(D, tools, on ? { x, y, a: pose[2], on: !sim.dead, hold: sim.was } : { x: D.x, y: D.y, a: 0, on: false, hold: false });
+    }
+    e2.lineCap = 'butt';
+  }
+  // Nacht: Nur der Lichtkreis um das Motorrad bleibt sichtbar.
+  let night = 0;
+  function drawNight(pose) {
+    const D = sim.gear[sim.mode >= 0 ? sim.mode : sim.after];
+    night += ((D && D.dark && !sim.dead ? 1 : 0) - night) * 0.08;
+    if (night < 0.02) return;
+    const f = M.createRadialGradient(X(pose[0] + 2), Y(pose[1]), 5 * S, X(pose[0] + 2), Y(pose[1]), 11.5 * S);
+    f.addColorStop(0, 'rgba(2,2,8,0)');
+    f.addColorStop(1, `rgba(2,2,8,${0.93 * night})`);
+    M.fillStyle = f;
+    M.fillRect(0, 0, W, H);
+  }
   function drawGems(left, right) {
     for (let i = Math.max(0, sim.gemLow - 6); i < sim.gems.length; i++) {
       const q = sim.gems[i];
@@ -1358,6 +1450,7 @@
     const t = clamp(u, 0, 1);
     const m = (k) => prev[k] + (b[k] - prev[k]) * t;
     const pose = [m('x'), m('y'), Math.abs(b.a - prev.a) > 1 ? b.a : m('a')];
+    drawGear(left, right, pose);
     if (!sim.dead) {
       drawGlint(...pose);
       drawBike(e2, ...pose);
@@ -1405,6 +1498,7 @@
       if (!sim.dead) drawBike(M, ...pose);
     }
 
+    drawNight(pose);
     drawSigns(left, right);
     M.textAlign = 'center';
     M.lineJoin = 'round';
