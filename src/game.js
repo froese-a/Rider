@@ -105,6 +105,7 @@
   function setMode(m) {
     if (m !== 'ride') floats = [];
     mode = m;
+    audio.set({ scene: m });
     document.body.className = m + ' ' + sel.mode + (paused ? ' paused' : '');
   }
   function setPaused(on) {
@@ -240,7 +241,9 @@
     press();
   });
   for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, release);
-  for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, audio.unlock);
+  // In der Pause nicht, sonst weckt schon der Tipp auf den Pauseknopf den Ton wieder auf.
+  for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, () => { if (!paused) audio.unlock(); });
+  addEventListener('click', (e) => { if (e.target.closest?.('button, label')) audio.click(); });
   canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('keydown', (e) => {
@@ -308,12 +311,12 @@
   function handle(e) {
     const b = sim.b;
     if (e.type === 'catch') {
-      audio.clack();
+      audio.catch();
       rings.push({ x: e.x, y: e.y, t: 0, r: 3.4, color: '#12f04c' });
       hintMachine(e.kind);
-    } else if (e.type === 'tap') audio.flap();
+    } else if (e.type === 'tap') audio.tap();
     else if (e.type === 'launch') {
-      audio.boost();
+      audio.launch();
       shake = Math.max(shake, opts.calm ? 0 : 0.18);
       burst(e.x, e.y, 16, 11, '#12f04c', { life: 0.5 });
       hintMachine(e.kind, true);
@@ -333,7 +336,7 @@
         }
         shake = Math.max(shake, opts.calm ? 0 : 0.22);
       } else burst(b.x, b.y, 10, 7, pal.b, { dir: Math.PI / 2, arc: 2.6, vx: b.vx * 0.3 });
-      audio.land(e.perfect);
+      audio.land(e);
       audio.set({ level: sim.mult });
       squashV -= Math.min(5, e.impact * 0.4);
       if (e.flips) hintDone(2);
@@ -342,6 +345,7 @@
       void $('mult').offsetWidth;
       $('mult').classList.add('bump');
     } else if (e.type === 'touch') {
+      audio.touch(e.impact);
       squashV -= Math.min(4, e.impact * 0.3);
     } else if (e.type === 'boost') {
       boosting = 1;
@@ -353,11 +357,14 @@
       burst(e.x, e.y, 6, 5, pal.b, { life: 0.4 });
     } else if (e.type === 'snap') {
       // Die Stachelkämme treffen sich über dem Motorrad
-      audio.clack();
+      audio.snap();
       burst(e.x, e.y, 12, 8, '#ff5a3c', { life: 0.45 });
     } else if (e.type === 'crack') audio.crack();
-    else if (e.type === 'break') burst(e.x, e.y, 14, 6, pal.a, { shard: true, life: 0.9 });
-    else if (e.type === 'crash') {
+    else if (e.type === 'bump') audio.bump();
+    else if (e.type === 'break') {
+      audio.rubble();
+      burst(e.x, e.y, 14, 6, pal.a, { shard: true, life: 0.9 });
+    } else if (e.type === 'crash') {
       endAt = performance.now();
       if (!opts.calm) {
         shake = 0.75;
@@ -392,7 +399,7 @@
       burst(e.x, e.y, 9, 8, '#bff6ff', { life: 0.4 });
       rings.push({ x: e.x, y: e.y, t: 0.15, r: 1.8, color: '#bff6ff' });
     } else if (e.type === 'kick') {
-      audio.boost();
+      audio.kick();
       shake = Math.max(shake, opts.calm ? 0 : 0.4);
       burst(b.x, b.y, 36, 17, pal.b, { dir: Math.PI / 2, arc: 1.6 });
       rings.push({ x: b.x, y: b.y, t: 0, r: 5, color: pal.b });
@@ -413,7 +420,7 @@
     save('levels', prog);
     earn(first ? LEVEL_GEMS : 0);
     endAt = performance.now();
-    [0, 1, 2].forEach((n) => setTimeout(() => audio.star(n), n * 180));
+    audio.win();
     $('why').textContent = `Level ${sel.i + 1} geschafft!`;
     $('best').textContent = `${clockText(time)} Minuten, ${tries === 1 ? 'im ersten Versuch' : tries + ' Versuche'}`;
     $('tap').textContent = sel.i < LEVELS.length - 1 ? 'Tippen für Level ' + (sel.i + 2) : 'Tippen, um nochmal zu fahren';
@@ -473,7 +480,7 @@
     } else if (mode === 'over' && trail.length) trail.splice(0, 3);
     if (!paused) effects(dt);
     const b = sim.b;
-    audio.motor(mode === 'ride' && !paused ? (b.ground ? Math.abs(b.v) : hold ? 26 : 9) : 0, hold);
+    audio.motor({ run: mode === 'ride' && !paused, v: b.ground ? b.v : Math.hypot(b.vx, b.vy), ground: b.ground, hold: hold && sim.mode < 0 }); // in Maschinen läuft der Motor nur im Leerlauf
     draw(acc / DT);
   }
   function effects(real) {

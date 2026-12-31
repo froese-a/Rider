@@ -24,7 +24,7 @@ Abhängigkeiten: `index.html` öffnen.
 | `src/levels.js` | Die 100 Level: feste Auswahl der Abschnitte, Schwierigkeit, Mischen |
 | `src/bikes.js` | Bikes, Leuchtspuren und Explosionen samt Preisen, reine Optik |
 | `src/art.js` | Vier Welten: Farben, Himmel, Kulissen |
-| `src/audio.js` | Erzeugte Musik und Klänge |
+| `src/audio.js` | Musik und Klänge, alles berechnet, keine Audiodateien |
 | `src/game.js` | Zeichnen, Lichtschein, Kamera, Eingabe, Menüs |
 | `test/bot.mjs` | Testfahrer, der prüft, ob alles schaffbar ist |
 | `test/auswahl.mjs` | Erzeugt die Ketten, gibt jedem Level seine eigenen Maschinen und prüft sie (`pruefe` zählt nur nach) |
@@ -60,6 +60,14 @@ weil Flips und Multiplikator sonst alle paar Sekunden einen Wechsel auslösen.
 `index.html?leicht`, gedacht für Geräte wie das iPhone X mit iOS 16. Regeln, Level, Spielstand und Konto sind dieselben, nur
 das Zeichnen ist sparsamer (`lite` in `src/game.js`): keine Lichtschein-Ebenen, höchstens 1,5-fache Auflösung, weniger
 Funken, nur sichtbare Streckenteile und keine weichen Schatten. In den Einstellungen wechselt man zwischen beiden Versionen.
+
+## Sound
+
+`src/audio.js` berechnet jeden Klang (`SOUNDS`) einmal nach dem Laden in kleinen Portionen und spielt ihn danach nur noch ab. Das hält
+auch alte Geräte flüssig. Jede Welt hat ihr eigenes Lied (`SONGS`): Tempo, Akkorde, Bass, Schlagzeug und Melodie. Im Menü läuft nur eine
+ruhige Fläche, beim Fahren kommt der Takt dazu, und mit dem Multiplikator wächst die Zahl der Spuren. Töne von Flips, perfekten Landungen
+und Zielankunft stammen aus dem Akkord, der gerade läuft. Der Motor hat vier Gänge und dreht in der Luft hoch, solange man hält.
+Die leichte Version lässt den Hall weg.
 
 ## Spielstand und Games-Konto
 
